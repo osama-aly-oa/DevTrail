@@ -158,11 +158,21 @@ describe('PostgreSQL migrations and constraints', () => {
     }
   });
 
-  it('records the clean migration and creates typed columns and identity keys', async () => {
-    const result = await database.pool.query('SELECT migration_name, finished_at FROM ' + table('_prisma_migrations') + ' ORDER BY migration_name');
+  it('records the original migration checksums and creates typed columns and identity keys', async () => {
+    const result = await database.pool.query(
+      'SELECT migration_name, checksum, finished_at FROM ' + table('_prisma_migrations') + ' ORDER BY migration_name',
+    );
     expect(result.rows).toEqual([
-      { migration_name: '20261126000000_backend_core', finished_at: expect.any(Date) },
-      { migration_name: '20261127000000_developer_growth', finished_at: expect.any(Date) },
+      {
+        migration_name: '20261126000000_backend_core',
+        checksum: '7662267d28fb1da5fdc065edfdc07b07d0f8d409d9aa420f0c33bbdb735d5956',
+        finished_at: expect.any(Date),
+      },
+      {
+        migration_name: '20261127000000_developer_growth',
+        checksum: '00304e897ce8d217b579b6d1871fcd501c204b4c82f2c3767f1e497ce6cd35c6',
+        finished_at: expect.any(Date),
+      },
     ]);
     const columns = await database.pool.query(
       'SELECT table_name, column_name, data_type, identity_generation FROM information_schema.columns ' +
