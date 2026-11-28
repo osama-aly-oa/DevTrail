@@ -1,3 +1,8 @@
 # Spec Kit manifests track byte-level hashes of generated files.
 .agents/skills/speckit-*/SKILL.md text eol=lf
 .specify/** text eol=lf
+
+# Prisma records the applied migration bytes, including their line endings.
+/backend/prisma/migrations/20261126000000_backend_core/migration.sql text eol=lf
+# The original developer growth migration was applied with mixed line endings.
+/backend/prisma/migrations/20261127000000_developer_growth/migration.sql -text
