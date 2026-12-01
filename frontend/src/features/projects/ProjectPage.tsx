@@ -1,13 +1,13 @@
-import { useCallback, useState } from 'react';
-import { ArrowUpRight, FileText, GitFork, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useCallback, useRef, useState } from 'react';
+import { ArrowRight, ArrowUpRight, ChevronDown, FileText, GitFork, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../../shared/api';
 import { displayTimestamp, isId, todayInIstanbul } from '../../shared/domain';
 import { ConfirmDelete, Failure, Field, Loading, Notice, PageHeader } from '../../shared/ui';
 import { useResource } from '../../shared/useResource';
 import { ChallengeWorkspace, LearningPractice, LearningWorkspace, MilestoneWorkspace } from '../growth/GrowthPages';
-import { dateRange, formatDuration, listPage, metrics, overviewMetrics } from '../overview/data';
-import type { Breakdown } from '../overview/data';
+import { dateLabel, dateRange, finalizedSessionsPath, formatDuration, listPage, metrics, overviewMetrics, overviewPath, shiftDate, weekStart } from '../overview/data';
+import type { Breakdown, OverviewMetrics } from '../overview/data';
 import { SessionHistory } from '../sessions/SessionHistory';
 import { associateRepository, disconnectRepository, getGitHubActivity, getGitHubRepository } from '../github/api';
 import { GitHubActivityLinks } from '../github/GitHubPicker';
@@ -16,47 +16,85 @@ import { Markdown } from '../v2/Markdown';
 import { deleteProject, getProject, projectStatuses } from './api';
 import type { Project } from './api';
 import '../v2/features.css';
+import './projects.css';
 
 const tabs = {
-  journey: 'Journey', analytics: 'Analytics', milestones: 'Roadmap', challenges: 'Challenges',
-  learning: 'Learning outcomes', github: 'GitHub', insights: 'Insights',
+  journey: 'Project overview', analytics: 'Analytics', github: 'GitHub',
 } as const;
+const historicalTabs = { milestones: 'Roadmap', challenges: 'Challenges', learning: 'Learning outcomes', insights: 'Insights' } as const;
+const allTabs = { ...tabs, ...historicalTabs };
 
-function ProjectSummary({ project, onDelete }: { project: Project; onDelete: () => void }) {
-  const load = useCallback((signal: AbortSignal) => overviewMetrics({ projectId: project.id, to: todayInIstanbul() }, signal), [project.id]);
+function ProjectActivity({ data, projectId, today }: { data: OverviewMetrics; projectId: string; today: string }) {
+  const currentWeek = weekStart(today);
+  const firstWeek = shiftDate(currentWeek, -21);
+  const counts = new Map<string, number>();
+  for (const day of data.days) {
+    if (day.date < firstWeek) continue;
+    const week = weekStart(day.date);
+    counts.set(week, (counts.get(week) ?? 0) + day.sessionCount);
+  }
+  const weeks = [0, 7, 14, 21].map(offset => {
+    const from = shiftDate(firstWeek, offset);
+    return { from, to: from === currentWeek ? today : shiftDate(from, 6), count: counts.get(from) ?? 0 };
+  });
+  const peak = Math.max(1, ...weeks.map(week => week.count));
+  const latest = data.recentSessions[0];
+
+  return <div className="project-activity">
+    <div className="project-activity-heading"><h3>Recent activity</h3><span>Finalized sessions by week</span></div>
+    {counts.size > 0 ? <ol className="project-activity-weeks">
+      {weeks.map(week => <li key={week.from}>
+        <Link to={finalizedSessionsPath({ from: week.from, to: week.to, projectId })}
+          aria-label={`${dateLabel(week.from)} to ${dateLabel(week.to)}, ${week.count} ${week.count === 1 ? 'session' : 'sessions'}`}>
+          <time dateTime={week.from}>{dateLabel(week.from)}</time><span>{week.count}</span>
+          <i aria-hidden="true" style={{ '--week-fill': `${week.count / peak * 100}%` } as React.CSSProperties} />
+        </Link>
+      </li>)}
+    </ol> : <p className="muted">No finalized sessions in the last four weeks.</p>}
+    {latest && <Link className="text-link project-latest" to={'/sessions/' + latest.id}>
+      <span><small>Latest session · {dateLabel(latest.sessionDate)}</small>
+        <strong>{latest.title || latest.workSummaryExcerpt || 'Untitled session'}</strong></span>
+      <ArrowUpRight size={14} aria-hidden="true" />
+    </Link>}
+  </div>;
+}
+
+function ProjectSummary({ project }: { project: Project }) {
+  const today = todayInIstanbul();
+  const load = useCallback((signal: AbortSignal) => overviewMetrics({ projectId: project.id, to: today }, signal), [project.id, today]);
   const { result, retry } = useResource(load);
   const repository = project.repositoryUrl && externalUrl(project.repositoryUrl);
-  return <section className="v2-feature-panel v2-project-overview" aria-label="Project overview">
-    <div className="v2-project-summary-head">
-      <div className="v2-chips">
-        {project.status && <span className={'v2-chip ' + (project.status === 'completed' ? 'v2-chip-positive' : 'v2-chip-accent')}>
-          {projectStatuses[project.status]}</span>}
-        <span className="v2-chip">Created {displayTimestamp(project.createdAt)}</span>
+  return <section className="v2-feature-panel project-overview" aria-labelledby="project-overview-heading">
+    <div className="project-overview-main">
+      <div className="project-overview-heading">
+        <h2 id="project-overview-heading">Recorded progress</h2>
+        {project.status && <span className="project-status" data-status={project.status}>{projectStatuses[project.status]}</span>}
       </div>
-      {repository && <a className="text-link v2-inline-link" href={repository} target="_blank" rel="noreferrer">
-        <GitFork size={15} aria-hidden="true" /> Repository <ArrowUpRight size={13} aria-hidden="true" /></a>}
+      {project.description && <Markdown text={project.description} />}
+      {Boolean(project.technologies?.length) && <div className="v2-chips" aria-label="Technology stack">
+        {project.technologies?.map(technology => <span className="v2-chip" key={technology}>{technology}</span>)}
+      </div>}
+      {result.status === 'loading' && <Loading>Loading project activity…</Loading>}
+      {result.status === 'error' && <Failure message={result.error.message} retry={retry} />}
+      {result.status === 'ready' && <div className="v2-metric-strip project-metrics">
+        <div><strong>{result.data.totals.recordedMinutes === null ? '—' : formatDuration(result.data.totals.recordedMinutes)}</strong><span>Recorded development time</span></div>
+        <div><strong>{result.data.totals.finalizedSessionCount}</strong><span>Finalized sessions</span></div>
+        <div><strong>{result.data.totals.activeDays}</strong><span>Active days</span></div>
+      </div>}
+      <div className="project-overview-links">
+        <Link className="button secondary" to={'/journey?projectId=' + project.id}>View Journey <ArrowRight size={15} aria-hidden="true" /></Link>
+        {repository && <a className="text-link v2-inline-link" href={repository} target="_blank" rel="noreferrer">
+          <GitFork size={15} aria-hidden="true" /> Repository <ArrowUpRight size={13} aria-hidden="true" /></a>}
+      </div>
+      <p className="project-meta">Created <time dateTime={project.createdAt}>{displayTimestamp(project.createdAt)}</time>
+        {' · Updated '}<time dateTime={project.updatedAt}>{displayTimestamp(project.updatedAt)}</time></p>
     </div>
-    {project.description && <Markdown text={project.description} />}
-    {Boolean(project.technologies?.length) && <div className="v2-chips" aria-label="Technology stack">
-      {project.technologies?.map(technology => <span className="v2-chip" key={technology}>{technology}</span>)}
-    </div>}
-    {result.status === 'error' && <Failure message={result.error.message} retry={retry} />}
-    {result.status === 'ready' && <div className="v2-metric-strip">
-      <div><strong>{result.data.totals.recordedMinutes === null ? '—' : formatDuration(result.data.totals.recordedMinutes)}</strong><span>Recorded development time</span></div>
-      <div><strong>{result.data.totals.finalizedSessionCount}</strong><span>Finalized sessions</span></div>
-      <div><strong>{result.data.totals.activeDays}</strong><span>Active days</span></div>
-    </div>}
-    <div className="v2-project-summary-foot">
-      <Link className="text-link v2-inline-link" to={'/journey?projectId=' + project.id}>View Journey <ArrowUpRight size={14} aria-hidden="true" /></Link>
-      <button type="button" className="button danger-outline" onClick={onDelete}>
-        <Trash2 aria-hidden="true" size={16} /> Delete project
-      </button>
-    </div>
+    {result.status === 'ready' && <ProjectActivity data={result.data} projectId={project.id} today={today} />}
   </section>;
 }
 
-function ActivityBreakdown({ title, rows, projectId, filter }: {
-  title: string; rows: Breakdown[]; projectId: string; filter: 'technology' | 'category';
+function ActivityBreakdown({ title, rows, projectId, filter, range }: {
+  title: string; rows: Breakdown[]; projectId: string; filter: 'technology' | 'category'; range?: { from: string; to: string };
 }) {
   const scale = Math.max(1, ...rows.map(row => row.durationMinutes));
   return <section className="v2-feature-panel v2-project-breakdown">
@@ -64,7 +102,7 @@ function ActivityBreakdown({ title, rows, projectId, filter }: {
     {!rows.length && <p className="v2-help">Nothing recorded for this range.</p>}
     {rows.map(row => <div className="v2-bar-row" key={row.label}>
       {row.label === 'Unspecified' ? <span>{row.label}</span> : <Link className="text-link" to={'/sessions?' +
-        new URLSearchParams({ projectId, [filter]: row.label, status: 'final' })}>{row.label}</Link>}
+        new URLSearchParams({ projectId, ...range, [filter]: row.label, status: 'final' })}>{row.label}</Link>}
       <span aria-hidden="true"><i style={{ width: (row.durationMinutes / scale * 100) + '%' }} /></span>
       <strong>{formatDuration(row.durationMinutes)}</strong>
     </div>)}
@@ -72,7 +110,10 @@ function ActivityBreakdown({ title, rows, projectId, filter }: {
 }
 
 function ProjectAnalytics({ projectId }: { projectId: string }) {
-  const [period, setPeriod] = useState('all');
+  const [search, setSearch] = useSearchParams();
+  const requested = search.get('period') ?? 'all';
+  const period = ['7', '30', '365'].includes(requested) ? requested : 'all';
+  const range = period === 'all' ? undefined : dateRange(Number(period));
   const load = useCallback(async (signal: AbortSignal) => {
     const filters = { projectId, ...(period === 'all' ? {} : dateRange(Number(period))) };
     const [overview, breakdown] = await Promise.all([
@@ -84,13 +125,14 @@ function ProjectAnalytics({ projectId }: { projectId: string }) {
   return <section className="v2-page-sections">
     <div className="v2-growth-toolbar">
       <Field label="Activity period">
-        {binding => <select {...binding} value={period} onChange={event => setPeriod(event.target.value)}>
+        {binding => <select {...binding} value={period} onChange={event => setSearch(event.target.value === 'all'
+          ? { tab: 'analytics' } : { tab: 'analytics', period: event.target.value })}>
           <option value="all">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
           <option value="365">Last 365 days</option>
         </select>}
       </Field>
-      <Link className="text-link v2-inline-link" to={'/overview?projectId=' + projectId}>
-        View project activity <ArrowUpRight size={14} aria-hidden="true" />
+      <Link className="text-link v2-inline-link" to={overviewPath(projectId, period === 'all' ? 30 : Number(period))}>
+        {period === 'all' ? 'View last 30 days in Overview' : 'View project activity'} <ArrowUpRight size={14} aria-hidden="true" />
       </Link>
     </div>
     {result.status === 'loading' && <Loading>Loading project analytics…</Loading>}
@@ -102,8 +144,8 @@ function ProjectAnalytics({ projectId }: { projectId: string }) {
         <div><strong>{result.data.totals.activeDays}</strong><span>Active days</span></div>
       </div>
       <div className="v2-project-breakdowns">
-        <ActivityBreakdown title="Time by technology" rows={result.data.byTechnology} projectId={projectId} filter="technology" />
-        <ActivityBreakdown title="Time by activity" rows={result.data.byCategory} projectId={projectId} filter="category" />
+        <ActivityBreakdown title="Time by technology" rows={result.data.byTechnology} projectId={projectId} filter="technology" range={range} />
+        <ActivityBreakdown title="Time by activity" rows={result.data.byCategory} projectId={projectId} filter="category" range={range} />
       </div>
     </>}
   </section>;
@@ -186,9 +228,18 @@ function ProjectDetail({ project }: { project: Project }) {
   const navigate = useNavigate();
   const [search] = useSearchParams();
   const requested = search.get('tab') ?? '';
-  const tab = Object.hasOwn(tabs, requested) ? requested as keyof typeof tabs : 'journey';
+  const tab = Object.hasOwn(allTabs, requested) ? requested as keyof typeof allTabs : 'journey';
+  const isHistorical = Object.hasOwn(historicalTabs, tab);
+  const historyMenu = useRef<HTMLDetailsElement>(null);
   const [confirming, setConfirming] = useState(false);
   const path = '/projects/' + project.id;
+
+  function closeHistoryMenu() {
+    const menu = historyMenu.current;
+    if (!menu?.open) return;
+    menu.open = false;
+    menu.querySelector('summary')?.focus();
+  }
 
   async function remove() {
     await deleteProject(project.id);
@@ -208,13 +259,27 @@ function ProjectDetail({ project }: { project: Project }) {
       <nav className="v2-project-tabs" aria-label="Project workspace">
         {Object.entries(tabs).map(([key, label]) => <Link key={key} to={key === 'journey' ? path : path + '?tab=' + key}
           aria-current={tab === key ? 'page' : undefined}>{label}</Link>)}
+        <details ref={historyMenu} className="project-history-menu" data-active={isHistorical || undefined}
+          onKeyDown={event => { if (event.key === 'Escape') closeHistoryMenu(); }}>
+          <summary>{isHistorical ? historicalTabs[tab as keyof typeof historicalTabs] : 'Historical records'}
+            <ChevronDown size={14} aria-hidden="true" /></summary>
+          <div className="surface project-history-links">
+            {Object.entries(historicalTabs).map(([key, label]) => <Link key={key} to={path + '?tab=' + key} onClick={closeHistoryMenu}
+              aria-current={tab === key ? 'page' : undefined}>{label}</Link>)}
+          </div>
+        </details>
       </nav>
       {tab === 'journey' && <>
-        <ProjectSummary project={project} onDelete={() => setConfirming(true)} />
-        <section aria-labelledby="journey-heading" className="journey">
-          <h2 id="journey-heading" className="section-heading">Project Journey Review</h2>
+        <ProjectSummary project={project} />
+        <section aria-labelledby="project-history-heading" className="journey">
+          <h2 id="project-history-heading" className="section-heading">Session history</h2>
           <SessionHistory project={project} />
         </section>
+        <div className="project-delete-action">
+          <button type="button" className="button danger-outline" onClick={() => setConfirming(true)}>
+            <Trash2 aria-hidden="true" size={16} /> Delete project
+          </button>
+        </div>
       </>}
       {tab === 'analytics' && <ProjectAnalytics projectId={project.id} />}
       {tab === 'milestones' && <MilestoneWorkspace projectId={project.id} />}

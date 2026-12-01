@@ -296,7 +296,7 @@ test('filters and pages grouped history, recovers from read failure and fits a n
   expect(new URL(page.url()).searchParams.get('offset')).toBeNull();
 
   await page.goto('/projects/' + primary);
-  await expect(page.getByRole('heading', { name: 'Project Journey Review' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Session history' })).toBeVisible();
   await page.getByRole('link', { name: 'Next page' }).click();
   await expect(page.getByText('Earlier fixture entry.')).toBeVisible();
   await expect(page.getByText('Other project fixture entry.')).toHaveCount(0);
@@ -323,6 +323,29 @@ test('filters and pages grouped history, recovers from read failure and fits a n
   expect(errors).toEqual([]);
 });
 
+
+test('keeps mobile navigation keyboard-contained and restores focus on dismissal', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await signIn(page, '/overview');
+  const open = page.getByRole('button', { name: 'Open navigation' });
+  await expect(page.getByRole('link', { name: 'New Session' }).first()).toBeVisible();
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const drawer = page.getByRole('dialog', { name: 'Navigation menu' });
+  await expect(drawer.getByRole('button', { name: 'Close navigation' })).toBeFocused();
+  await expect(page.locator('.workspace-content')).toHaveAttribute('inert', '');
+  await drawer.getByRole('button', { name: 'Sign out' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(drawer.getByRole('link', { name: 'DevTrail home' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  await expect(drawer).toHaveCount(0);
+  await open.click();
+  await drawer.getByRole('link', { name: 'Projects' }).click();
+  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
+  await expect(drawer).toHaveCount(0);
+});
 
 test('fits all primary workspace screens at 320 CSS pixels', async ({ page }) => {
   const errors = observeErrors(page);
@@ -386,19 +409,19 @@ test('shows real metrics, searches evidence, exports a report, and persists appe
   } });
   expect(challenge.status()).toBe(201);
   await page.reload();
-  await page.locator('.filter-popover summary').click();
   await page.getByLabel('Project', { exact: true }).selectOption(projectId);
-  await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page.getByText('2h 5m', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: /Compiler diagnostics baseline/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /, 1 session$/ })).toHaveAttribute('href', /status=final/);
-  await page.locator('.filter-popover summary').click();
   if (process.env.E2E_CAPTURE) await page.screenshot({ path: 'test-results/v2-overview-desktop.png', fullPage: true });
 
   await page.keyboard.press('Control+k');
-  await page.getByRole('dialog').getByRole('searchbox').fill(challengeTitle);
-  await page.getByRole('dialog').getByRole('searchbox').press('Enter');
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  const command = palette.getByRole('combobox', { name: 'Search records or jump to a page' });
+  await command.fill(challengeTitle);
+  await expect(palette.getByRole('option', { selected: true })).toHaveText('Search records for “' + challengeTitle + '”');
+  await command.press('Enter');
   await expect(page.getByRole('heading', { name: 'Global search' })).toBeVisible();
   await page.getByRole('link', { name: new RegExp(challengeTitle) }).click();
   await expect(page.getByText(challengeTitle, { exact: true })).toBeVisible();
@@ -431,10 +454,11 @@ test('shows real metrics, searches evidence, exports a report, and persists appe
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.setViewportSize({ width: 320, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
-  const navigation = page.getByRole('navigation', { name: 'Workspace navigation' });
+  const mobileNavigation = page.getByRole('dialog', { name: 'Navigation menu' });
+  const navigation = mobileNavigation.getByRole('navigation', { name: 'Workspace navigation' });
   await expect(navigation.getByRole('link')).toHaveText(['Overview', 'Projects', 'Sessions', 'Journey']);
-  await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'New Session', exact: true })).toBeVisible();
+  await expect(mobileNavigation.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(mobileNavigation.getByRole('link', { name: 'New Session', exact: true })).toBeVisible();
   await navigation.getByRole('link', { name: 'Overview', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Development activity' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open navigation' })).toHaveAttribute('aria-expanded', 'false');
@@ -488,6 +512,7 @@ if (process.env.E2E_MIGRATED_HISTORY === '1') {
     await expect(page.getByRole('heading', { name: 'Migrated review project', exact: true })).toBeVisible();
     await expect(page.getByText('Archived', { exact: true })).toBeVisible();
     await expect(page.getByText('TypeScript', { exact: true })).toBeVisible();
+    await page.getByText('Historical records', { exact: true }).click();
     await page.getByRole('link', { name: 'Roadmap', exact: true }).click();
     await expect(page.getByText('Historical milestone', { exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'Edit project' }).click();

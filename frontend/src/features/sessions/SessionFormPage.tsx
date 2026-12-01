@@ -45,7 +45,8 @@ function SessionForm({ projects, session, initialProject }: {
   return <div className="session-studio-layout">
     <SessionEditor projects={projects} draft={draft} onEdit={setDraft} onSave={data => void save(data)}
       busy={busy} error={failure} finalized={session?.status === 'final'} sessionId={session?.id}
-      revision={session?.revision} returnUrl={returnUrl} />
+      revision={session?.revision} returnUrl={returnUrl}
+      savedContext={session?.githubContexts?.find(context => !context.archivedAt) ?? session?.githubContexts?.[0]} />
   </div>;
 }
 
@@ -65,7 +66,7 @@ export function NewSessionPage() {
   const [search] = useSearchParams();
   const initialProject = search.get('projectId') ?? undefined;
   return <>
-    <PageHeader title="Log a session" description="Record your work, decisions, and what you learned."
+    <PageHeader title="Log a session" description="Capture the work and decisions you’ll want to revisit."
       overline={<Link className="back-link" to="/sessions">Sessions</Link>} />
     <SessionFormWithProjects key={initialProject} initialProject={initialProject} />
   </>;

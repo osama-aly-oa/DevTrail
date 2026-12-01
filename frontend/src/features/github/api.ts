@@ -60,7 +60,7 @@ export type SavedContext = { id: string; owner: string; name: string; branch: st
   commits: { sha: string; subject: string; authoredAt: string }[]; legacyActivity?: GitHubActivity[] };
 export type BranchPage = { defaultBranch: string; repositoryId: string; bindingRevision: number;
   branches: { name: string; headSha: string }[]; page: number; hasMore: boolean; truncated: boolean };
-export type CommitPage = { scopeToken: string; page: number; hasMore: boolean; truncated: boolean;
+export type CommitPage = { scopeToken: string; headSha: string; page: number; hasMore: boolean; truncated: boolean;
   commits: { sha: string; subject: string; suggested: boolean; unverifiedHistory?: boolean }[] };
 
 export async function getBranches(projectId: string, page: number, signal: AbortSignal) {

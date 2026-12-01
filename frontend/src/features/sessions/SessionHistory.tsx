@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { FormEvent } from 'react';
-import { CalendarDays, Filter, NotebookPen, Plus } from 'lucide-react';
+import { CalendarDays, Filter, NotebookPen, Pencil, Plus } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { displayDate, isCalendarDate, isId, pageOffset } from '../../shared/domain';
 import { Empty, Failure, Field, focusInvalid, Loading, Notice, PageHeader, Pagination } from '../../shared/ui';
@@ -11,6 +11,7 @@ import { categories, getSessions, sessionTitle } from './api';
 import type { DevelopmentSession, SessionFilters } from './api';
 import { formatDuration } from '../overview/data';
 import '../v2/features.css';
+import './studio.css';
 
 function historyUrl(path: string, filters: SessionFilters, offset = 0, tab?: string) {
   const params = new URLSearchParams();
@@ -133,7 +134,8 @@ function SessionGroups({ sessions, projectNames }: {
                   {projectNames && <Link className="project-tag" to={'/projects/' + session.projectId}>
                     {projectNames.get(session.projectId) ?? 'Project'}
                   </Link>}
-                  {(session.title || session.workFocus) && <p className="font-semibold" dir="auto">{sessionTitle(session)}</p>}
+                  <p className="font-semibold" dir="auto">{session.title || session.workFocus ||
+                    (session.status === 'draft' ? 'Untitled draft' : sessionTitle(session))}</p>
                   {session.workSummary && <p className="card-preview session-summary" dir="auto">{session.workSummary}</p>}
                   <div className="v2-chips">
                     {session.status === 'draft' && <span className="v2-chip v2-chip-accent">Draft</span>}
@@ -141,10 +143,15 @@ function SessionGroups({ sessions, projectNames }: {
                     {session.categories?.slice(0, 2).map(value => <span className="v2-chip" key={value}>{value}</span>)}
                   </div>
                 </div>
-                <Link className="button secondary session-link" to={'/sessions/' + session.id}
-                  aria-label={'View session: ' + (session.title || Array.from(session.workSummary).slice(0, 80).join('') || sessionTitle(session))}>
-                  <NotebookPen aria-hidden="true" size={16} /> View session
-                </Link>
+                <div className="session-history-actions">
+                  {session.status === 'draft' && <Link className="button secondary session-link" to={'/sessions/' + session.id + '/edit'}>
+                    <Pencil aria-hidden="true" size={15} /> Continue draft
+                  </Link>}
+                  <Link className="button secondary session-link" to={'/sessions/' + session.id}
+                    aria-label={'View session: ' + (session.title || Array.from(session.workSummary).slice(0, 80).join('') || sessionTitle(session))}>
+                    <NotebookPen aria-hidden="true" size={16} /> View session
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>
@@ -178,6 +185,7 @@ export function SessionHistory({ project, projects }: { project?: Project; proje
   const visibleFilters: SessionFilters = { projectId: project ? undefined : projectId, from, to, q, status, technology, sort, category };
   const hasFilters = Object.values(visibleFilters).some(Boolean);
   const logUrl = projectId ? '/sessions/new?projectId=' + projectId : '/sessions/new';
+  const displayedCount = result.status === 'ready' ? result.data.data.length : 0;
 
   return (
     <>
@@ -187,8 +195,13 @@ export function SessionHistory({ project, projects }: { project?: Project; proje
       {result.status === 'ready' && (
         <>
           {result.data.data.length ? (
-            <SessionGroups sessions={result.data.data} projectNames={projects &&
-              new Map(projects.map(item => [item.id, item.name]))} />
+            <>
+              {hasFilters && <p className="v2-help session-history-count" role="status">
+                {displayedCount} {displayedCount === 1 ? 'session' : 'sessions'}
+                {offset || result.data.pagination.hasMore ? ' on this page' : displayedCount === 1 ? ' matches these filters' : ' match these filters'}
+              </p>}
+              <SessionGroups sessions={result.data.data} projectNames={projects && new Map(projects.map(item => [item.id, item.name]))} />
+            </>
           ) : (
             <Empty title={offset ? 'No sessions on this page.' : hasFilters ? 'No sessions match these filters.' : 'No development sessions yet.'}>
               {offset

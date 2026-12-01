@@ -126,3 +126,15 @@ The full connected browser suite and the separate migrated-history check passed 
 ## Implementation strategy
 
 The first usable checkpoint is manual session capture on the compatibility foundation, using existing projects. Next, finish project writes and ship the deterministic Journey and Overview against that same source of truth. Add GitHub context and Studio in order, then reuse the Studio authorization and provider path for Evolution. Complete the workspace integration and run the release gate over the whole package. Preserve existing APIs and user data through each increment according to the approved contracts.
+
+## Phase 12 — Convergence for Phase 05 product refinement
+
+- [X] T034 Preserve the active Overview scope and date range across navigation, make activity patterns readable, and carry filters into the underlying records. Verify keyboard date selection per FR-014–FR-016 and SC-002–SC-003 (partial).
+- [X] T035 Make recorded progress, sessions, scoped analytics, and retained records easy to reach within each project. Preserve status, history, and deletion protection per US2 and SC-008 (partial).
+- [X] T036 Keep manual writing and proposal review in one Studio workflow. Make draft, finalization, and field-level AI decisions clear and verify that existing text is preserved until the owner applies a proposal per FR-002–FR-004, FR-011–FR-013 and SC-001, SC-005 (partial).
+- [X] T037 Clear the previous branch's commit scope, recover commit discovery after a provider error, and expose saved and reusable evidence per FR-008–FR-010 and SC-004 (partial).
+- [X] T038 Put recorded work and source links on Journey stations and saved Evolution stages, preserve exploration when refreshing unchanged history, and render the chronological fallback in Project Evolution per FR-017–FR-020 and SC-006–SC-007 (partial).
+- [X] T039 Keep mobile navigation focus inside the open drawer and restore it on dismissal. Verify the command palette, contextual navigation, and direct New Session access at 320 CSS pixels per FR-021 and SC-007 (partial).
+- [X] T040 Compare the browser experience with the approved references using matched before and after fixtures. Record automated tests, screenshots, and actual provider verification in the release evidence per SC-001–SC-008, with controlled staging tracked by T032 (partial).
+
+[Phase 05 verification and open staging work](../../docs/ROADMAP.md#phase-05-product-refinement)

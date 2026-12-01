@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, GitBranch, Laptop, Moon, Sun, UserRound } from 'lucide-react';
+import { Download, GitBranch, Laptop, Moon, Sparkles, Sun, UserRound } from 'lucide-react';
 import { api } from '../../app/api';
 import { useAppSelector } from '../../app/store';
 import type { Resource } from '../../shared/api';
@@ -63,11 +63,13 @@ export function SettingsPage() {
         </div>
       </section>
       <section className="surface settings-section">
-        <div><h2>Integrations</h2><p>Server configuration for the GitHub connection.</p></div>
+        <div><h2>Integrations</h2><p>Capabilities available to projects and Session Studio.</p></div>
         {integration.result.status === 'loading' && <Loading>Checking configuration…</Loading>}
         {integration.result.status === 'error' && <Failure message={integration.result.error.message} retry={integration.retry} />}
         {integration.result.status === 'ready' && <div className="integration-status-list">
-          <span><GitBranch size={16} /><strong>GitHub</strong><small>{integration.result.data.github.authenticated ? 'Token configured' : 'Public access only'}</small></span>
+          <span><GitBranch size={16} aria-hidden="true" /><strong>GitHub reads</strong><small>{integration.result.data.github.authenticated ? 'Token configured' : 'Public access only'}</small></span>
+          <span><GitBranch size={16} aria-hidden="true" /><strong>Branch creation</strong><small>{integration.result.data.github.branchWritesConfigured ? 'Token configured' : 'Unavailable'}</small></span>
+          <span><Sparkles size={16} aria-hidden="true" /><strong>AI assistance</strong><small>{integration.result.data.ai.configured ? 'Configured' : 'Unavailable'}</small></span>
         </div>}
       </section>
       <section className="surface settings-section">

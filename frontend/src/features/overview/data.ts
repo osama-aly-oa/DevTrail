@@ -102,6 +102,22 @@ export function dateRange(days: number) {
   return { from: shiftDate(to, 1 - days), to };
 }
 
+export function overviewPath(projectId?: string, period = 30) {
+  const search = new URLSearchParams();
+  if (projectId) search.set('projectId', projectId);
+  if (period !== 30) search.set('period', String(period));
+  return search.size ? '/overview?' + search : '/overview';
+}
+
+export function finalizedSessionsPath({ from, to, projectId }: { from?: string; to?: string; projectId?: string }) {
+  const search = new URLSearchParams();
+  if (from) search.set('from', from);
+  if (to) search.set('to', to);
+  if (projectId) search.set('projectId', projectId);
+  search.set('status', 'final');
+  return '/sessions?' + search;
+}
+
 export function formatDuration(minutes: number) {
   if (!minutes) return '0m';
   if (minutes < 60) return minutes + 'm';
