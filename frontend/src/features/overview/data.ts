@@ -62,6 +62,19 @@ export async function metrics(filters: Filters, signal: AbortSignal) {
   return (await api<Resource<Metrics>>({ url: '/analytics', params: filters, signal })).data;
 }
 
+export type OverviewMetrics = {
+  totals: { recordedMinutes: number | null; timedSessionCount: number; finalizedSessionCount: number;
+    activeDays: number; activeProjects: number; currentStreak: number; longestStreak: number };
+  days: { date: string; sessionCount: number }[];
+  byProject: { projectId: string; projectName: string; sessionCount: number }[];
+  recentSessions: { id: string; projectId: string; projectName: string; sessionDate: string; title: string | null;
+    recordedMinutes: number | null; workSummaryExcerpt: string }[];
+};
+
+export async function overviewMetrics(filters: Filters, signal: AbortSignal) {
+  return (await api<Resource<OverviewMetrics>>({ url: '/analytics/overview', params: filters, signal })).data;
+}
+
 export function shiftDate(value: string, by: number) {
   const date = new Date(value + 'T00:00:00Z');
   date.setUTCDate(date.getUTCDate() + by);

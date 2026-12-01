@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 
@@ -41,7 +41,9 @@ async function addProject(page: Page, name: string, headers: Record<string, stri
 }
 
 async function addEntry(page: Page, data: { projectId: string; workSummary: string; sessionDate: string }, headers: Record<string, string>) {
-  const response = await page.request.post(api + '/sessions', { data, headers });
+  const response = await page.request.post(api + '/sessions', {
+    data: { ...data, title: 'Fixture session', status: 'final' }, headers,
+  });
   expect(response.status()).toBe(201);
 }
 
@@ -95,13 +97,13 @@ test('protects deep links, restores a cookie session, rejects invalid login and 
     headers: { ...headers, Cookie: cookie!.name + '=' + cookie!.value },
   });
   expect(revoked.status()).toBe(204);
-  await page.getByRole('link', { name: 'Timeline', exact: true }).click();
+  await page.getByRole('link', { name: 'Journey', exact: true }).click();
   await expect(page.getByText('Your session ended. Sign in to continue.')).toBeVisible();
 
   await page.getByLabel('Username').fill(fixtureOwner);
   await page.getByLabel('Password').fill(fixturePassword);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Daily Timeline' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Development Journey' })).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   expect((await page.request.get(api + '/projects')).status()).toBe(401);
@@ -204,17 +206,17 @@ test('records, reassigns and deletes a session while protecting referenced proje
   await page.getByRole('main').getByRole('link', { name: 'Log session' }).click();
   await expect(page.getByLabel('Project', { exact: true })).toHaveValue(firstProject);
   await page.getByLabel('Session date').fill('2999-01-01');
-  await page.getByRole('button', { name: 'Save session' }).click();
+  await page.getByRole('button', { name: 'Finalize session' }).click();
   await expect(page.getByText('Choose today or an earlier date in Europe/Istanbul.')).toBeVisible();
   await expect(page.getByText('Work summary is required.')).toBeVisible();
 
   await page.getByLabel('Session date').fill('2026-01-02');
-  await page.getByLabel('Work focus').fill('API review');
+  await page.getByLabel('Session title').fill('API review');
   await page.getByLabel('Work summary').fill('Documented the first boundary case.');
   await page.getByLabel('Learning notes').fill('Keep date-only values intact.');
-  await page.getByLabel('Difficulties').fill('Calendar conversion');
-  await page.getByLabel('Next steps').fill('Review the integration tests.');
-  await page.getByRole('button', { name: 'Save session' }).click();
+  await page.getByRole('textbox', { name: 'Challenges' }).fill('Calendar conversion');
+  await expect(page.getByLabel('Next steps')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Finalize session' }).click();
   await expect(page.getByText('Session recorded.')).toBeVisible();
   await expect(page.getByText('Friday, January 2, 2026', { exact: true })).toBeVisible();
   await expect(page.getByText('Keep date-only values intact.')).toBeVisible();
@@ -278,12 +280,15 @@ test('filters and pages grouped history, recovers from read failure and fits a n
   await expect(page.getByText('Other project fixture entry.')).toHaveCount(0);
   await expect(page.getByText('Earlier fixture entry.')).toHaveCount(0);
   await page.getByRole('link', { name: 'Next page' }).click();
+  await page.locator('.timeline-event summary').click();
   await expect(page.getByText(name + ' entry 0.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Next page' })).toHaveCount(0);
   await page.reload();
+  await page.locator('.timeline-event summary').click();
   await expect(page.getByText(name + ' entry 0.')).toBeVisible();
   expect(new URL(page.url()).searchParams.get('projectId')).toBe(primary);
   await page.goBack();
+  await page.locator('.timeline-event summary').first().click();
   await expect(page.getByText(name + ' entry 20.')).toBeVisible();
   expect(new URL(page.url()).searchParams.get('offset')).toBeNull();
 
@@ -362,7 +367,7 @@ test('shows real metrics, searches evidence, exports a report, and persists appe
   }).format(new Date());
   const title = 'Trace source-map resolution';
   const session = await page.request.post(api + '/sessions', { headers, data: {
-    projectId, title, sessionDate: today, durationMinutes: 125, workSummary: 'Compared decoded source map locations with emitted code.',
+    projectId, title, status: 'final', sessionDate: today, durationMinutes: 125, workSummary: 'Compared decoded source map locations with emitted code.',
     learningNotes: 'A source map preserves the relationship between source and generated positions.',
     technologies: ['TypeScript', 'Vite'], categories: ['Testing'],
   } });
@@ -382,8 +387,9 @@ test('shows real metrics, searches evidence, exports a report, and persists appe
   await page.getByLabel('Project', { exact: true }).selectOption(projectId);
   await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page.getByText('2h 5m', { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: new RegExp(title) })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Compiler diagnostics baseline/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Compiler diagnostics baseline/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /, 1 session$/ })).toHaveAttribute('href', /status=final/);
   await page.locator('.filter-popover summary').click();
   if (process.env.E2E_CAPTURE) await page.screenshot({ path: 'test-results/v2-overview-desktop.png', fullPage: true });
 
@@ -420,12 +426,16 @@ test('shows real metrics, searches evidence, exports a report, and persists appe
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
-  await page.getByRole('link', { name: 'Overview', exact: true }).click();
+  const navigation = page.getByRole('navigation', { name: 'Workspace navigation' });
+  await expect(navigation.getByRole('link')).toHaveText(['Overview', 'Projects', 'Sessions', 'Journey']);
+  await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'New Session', exact: true })).toBeVisible();
+  await navigation.getByRole('link', { name: 'Overview', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Development activity' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open navigation' })).toHaveAttribute('aria-expanded', 'false');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   if (process.env.E2E_CAPTURE) await page.screenshot({ path: 'test-results/v2-overview-mobile-dark.png', animations: 'disabled', fullPage: true });
   await page.goto('/settings');
   await page.getByRole('button', { name: 'Light', exact: true }).click();
@@ -433,13 +443,91 @@ test('shows real metrics, searches evidence, exports a report, and persists appe
   expect(errors).toEqual([]);
 });
 
+test('offers an editable commit scope and keeps the session editable when discovery fails', async ({ page }) => {
+  await signIn(page);
+  const headers = await ownerHeaders(page);
+  const projectId = await addProject(page, 'GitHub context ' + randomUUID(), headers);
+  await page.route('**/api/v1/github/repositories/' + projectId, route => route.fulfill({ json: {
+    data: { owner: 'fixture', name: 'session-context', repositoryId: '101', bindingRevision: 1 },
+  } }));
+  await page.route('**/api/v1/github/repositories/' + projectId + '/branches?*', route => route.fulfill({ json: {
+    data: { defaultBranch: 'main', repositoryId: '101', bindingRevision: 1,
+      branches: [{ name: 'main', headSha: 'a'.repeat(40) }, { name: 'offline', headSha: 'b'.repeat(40) }], page: 1 },
+  } }));
+  await page.route('**/api/v1/github/repositories/' + projectId + '/commits?*', route =>
+    new URL(route.request().url()).searchParams.get('branch') === 'offline'
+      ? route.fulfill({ status: 502, json: { error: { code: 'GITHUB_UNAVAILABLE', message: 'GitHub fixture unavailable.' } } })
+      : route.fulfill({ json: { data: { scopeToken: 'fixture', commits: [
+        { sha: 'a'.repeat(40), subject: 'Recent session work', suggested: true },
+        { sha: 'b'.repeat(40), subject: 'Previously documented work', suggested: false },
+      ] } } }));
+  await page.goto('/sessions/new?projectId=' + projectId);
+  await page.getByText('GitHub context', { exact: true }).click();
+  await page.getByRole('button', { name: 'Browse branches' }).click();
+  const branch = page.getByRole('combobox', { name: 'Branch', exact: true });
+  await expect(branch).toBeEnabled();
+  await branch.selectOption({ value: 'main' });
+  await expect(branch).toHaveValue('main');
+  await expect(page.getByRole('checkbox', { name: /Recent session work/ })).toBeChecked();
+  await page.getByRole('checkbox', { name: /Previously documented work/ }).check();
+  await page.getByLabel('Work summary').fill('Manual text survives provider errors.');
+  await branch.selectOption({ value: 'offline' });
+  await expect(page.getByText('GitHub fixture unavailable.')).toBeVisible();
+  await expect(page.getByLabel('Work summary')).toHaveValue('Manual text survives provider errors.');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible();
+});
+
+if (process.env.E2E_MIGRATED_HISTORY === '1') {
+  test('reopens migrated history and preserves evidence after reassignment', async ({ page }) => {
+    const errors = observeErrors(page);
+    await signIn(page, '/projects/1');
+    await expect(page.getByRole('heading', { name: 'Migrated review project', exact: true })).toBeVisible();
+    await expect(page.getByText('Archived', { exact: true })).toBeVisible();
+    await expect(page.getByText('TypeScript', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Roadmap', exact: true }).click();
+    await expect(page.getByText('Historical milestone', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Edit project' }).click();
+    await expect(page.getByLabel('Status')).toHaveValue('archived');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Choose a current project status.')).toBeVisible();
+
+    await page.goto('/search?q=' + encodeURIComponent('Historical finalized work'));
+    await page.locator('a[href="/sessions/1"]').click();
+    await expect(page.getByText('Historical finalized work', { exact: true })).toBeVisible();
+    await expect(page.getByText('Historical next steps', { exact: true })).toBeVisible();
+    await expect(page.getByText('Historical commit', { exact: false })).toBeVisible();
+    await page.getByText('Attachments', { exact: true }).click();
+    const attachment = page.getByRole('link', { name: 'legacy-review.txt' });
+    await expect(attachment).toBeVisible();
+    const response = await page.request.get((await attachment.getAttribute('href'))!);
+    const sha256 = createHash('sha256').update('fixture attachment').digest('hex');
+    expect(createHash('sha256').update(await response.body()).digest('hex')).toBe(sha256);
+
+    const destination = await addProject(page, 'Migrated history destination ' + randomUUID(), await ownerHeaders(page));
+    await page.getByRole('link', { name: 'Edit session' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Session title is required.')).toBeVisible();
+    await page.getByLabel('Project', { exact: true }).selectOption(destination);
+    await page.getByLabel('Session title').fill('Reviewed historical session');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('heading', { name: 'Reviewed historical session' })).toBeVisible();
+    await expect(page.getByText('Historical next steps', { exact: true })).toBeVisible();
+    await expect(page.getByText('Historical commit', { exact: false })).toBeVisible();
+    const session = await page.request.get(api + '/sessions/1');
+    expect((await session.json()).data).toMatchObject({ projectId: destination, nextSteps: 'Historical next steps', status: 'final',
+      githubContexts: [{ owner: 'fixture', name: 'legacy-review', branch: null, repositoryId: null }] });
+    expect(errors).toEqual([]);
+  });
+}
+
 test('writes a session, an insight with evidence, and a report manually', async ({ page }) => {
   const errors = observeErrors(page);
   await signIn(page, '/overview');
   const headers = await ownerHeaders(page);
   const projectId = await addProject(page, 'Manual writing ' + randomUUID().slice(0, 6), headers);
 
-  await page.getByRole('link', { name: 'Log a session', exact: true }).and(page.locator('.sidebar-action')).click();
+  await page.getByRole('link', { name: 'New Session', exact: true }).and(page.locator('.sidebar-action')).click();
   await expect(page).toHaveURL(/\/sessions\/new$/);
   await page.goto('/studio?projectId=' + projectId);
   await expect(page).toHaveURL(/\/sessions\/new\?projectId=\d+$/);
@@ -448,7 +536,7 @@ test('writes a session, an insight with evidence, and a report manually', async 
   await page.getByLabel('Session title').fill(sessionTitle);
   const summary = page.getByLabel('Work summary', { exact: true });
   await expect(summary).toHaveAccessibleDescription('Required for a final session. You can leave it blank when saving a draft.');
-  await page.getByRole('button', { name: 'Save session', exact: true }).click();
+  await page.getByRole('button', { name: 'Finalize session', exact: true }).click();
   await expect(page.getByText('Work summary is required.')).toBeVisible();
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(page.getByText('Draft saved.')).toBeVisible();

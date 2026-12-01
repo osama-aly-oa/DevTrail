@@ -27,6 +27,7 @@ const RoadmapPage = lazy(() => import('./features/growth/GrowthPages').then(modu
 const DocumentsPage = lazy(() => import('./features/tools/DocumentsPage').then(module => ({ default: module.DocumentsPage })));
 const GitHubPage = lazy(() => import('./features/tools/GitHubPage').then(module => ({ default: module.GitHubPage })));
 const ProjectPage = lazy(() => import('./features/projects/ProjectPage').then(module => ({ default: module.ProjectPage })));
+const JourneyPage = lazy(() => import('./features/journey/JourneyPage').then(module => ({ default: module.JourneyPage })));
 
 function LegacyStudioRedirect() {
   const { search } = useLocation();
@@ -47,6 +48,7 @@ createRoot(root).render(
               <Route index element={<Navigate to="/overview" replace />} />
               <Route path="/overview" element={<OverviewPage />} />
               <Route path="/timeline" element={<TimelinePage />} />
+              <Route path="/journey" element={<JourneyPage />} />
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/projects/new" element={<NewProjectPage />} />
               <Route path="/projects/:projectId" element={<ProjectPage />} />

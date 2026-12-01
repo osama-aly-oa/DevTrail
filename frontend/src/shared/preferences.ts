@@ -19,7 +19,7 @@ function read(key: string) {
 
 export function readTheme(): Theme {
   const value = read('theme');
-  return value === 'dark' || value === 'light' ? value : 'system';
+  return value === 'light' || value === 'system' ? value : 'dark';
 }
 
 export function applyTheme() {

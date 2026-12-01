@@ -1,0 +1,31 @@
+@import "@xyflow/react/style.css" layer(xyflow);
+
+.journey-display { min-width: 0; overflow: hidden; }
+.journey-tools { display: flex; flex-wrap: wrap; gap: .45rem; padding: .65rem; border-bottom: 1px solid var(--color-line); }
+.journey-tools button { border: 1px solid var(--color-line); border-radius: .6rem; padding: .35rem .65rem; }
+.journey-body { display: flex; min-width: 0; }
+.journey-flow { height: clamp(370px, 65vh, 680px); flex: 1; min-width: 0; --xy-background-color: transparent; background: radial-gradient(ellipse at top, color-mix(in srgb, var(--color-chart) 15%, transparent), transparent 72%), var(--color-paper); }
+.journey-station { width: 264px; height: 105px; text-align: start; padding: 12px 16px; display: grid; align-content: center; gap: .25rem; overflow: hidden; }
+.journey-station strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.journey-station[aria-pressed="true"] { border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent); }
+.journey-station span { font-size: .82rem; }
+.journey-current { color: var(--color-accent); font-weight: 650; }
+.journey-flow .react-flow__handle { opacity: 0; left: 50%; right: auto; top: calc(100% + 26px); transform: translate(-50%, -50%); }
+.station-marker { position: absolute; pointer-events: none; left: 50%; top: calc(100% + 26px); transform: translate(-50%, -50%); width: 20px; height: 20px; border: 4px solid var(--color-positive); border-radius: 50%; background: var(--color-panel); }
+.station-marker.current-marker { width: 28px; height: 28px; border-color: var(--color-chart); box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-chart) 25%, transparent); }
+.journey-flow .journey-road { stroke: var(--color-chart); stroke-width: 12; stroke-linecap: round; }
+.journey-flow .road-centerline { pointer-events: none; fill: none; stroke: #ede9fe; stroke-width: 2.5; stroke-dasharray: 7 9; }
+.journey-station { border-radius: 1rem; }
+.journey-inspector { background: var(--color-surface); border-top: 3px solid var(--color-chart); }
+.journey-flow .react-flow__minimap { border: 1px solid var(--color-line); border-radius: .55rem; }
+.journey-inspector { width: min(35%, 340px); min-width: 210px; border-left: 1px solid var(--color-line); padding: 1rem; max-height: 490px; overflow: auto; }
+.journey-inspector h2 { font-size: 1.2rem; font-weight: 650; }
+.journey-inspector ul { display: grid; gap: .6rem; padding-block: .7rem; }
+.journey-focused { position: fixed; z-index: 30; inset: .5rem; }
+.journey-focused .journey-flow { height: 75vh; }
+.journey-modes { display: flex; align-items: end; gap: .5rem; flex-wrap: wrap; margin-bottom: .8rem; }
+@media (max-width: 700px) {
+  .journey-body { flex-direction: column; }
+  .journey-flow { flex: auto; }
+  .journey-inspector { width: 100%; border-left: 0; border-top: 1px solid var(--color-line); }
+}

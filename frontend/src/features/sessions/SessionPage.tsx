@@ -22,6 +22,8 @@ function SessionDetail({ session }: { session: DevelopmentSession }) {
     { label: 'Work summary', text: session.workSummary },
     ...(session.workFocus && session.title ? [{ label: 'Work focus', text: session.workFocus }] : []),
     { label: 'Learning notes', text: session.learningNotes },
+    { label: 'Technical decisions', text: session.technicalDecisions },
+    { label: 'Challenges', text: session.challenges },
     { label: 'Difficulties', text: session.difficulties },
     { label: 'Solutions and lessons learned', text: session.solutions },
     { label: 'Next steps', text: session.nextSteps },
@@ -80,7 +82,7 @@ function SessionDetail({ session }: { session: DevelopmentSession }) {
             <Link className="button secondary" to={'/challenges?projectId=' + session.projectId + '&sessionId=' + session.id}>Extract a challenge</Link>
           </section>
         </div>
-        <SessionEvidence sessionId={session.id} projectId={session.projectId} />
+        <SessionEvidence sessionId={session.id} projectId={session.projectId} contexts={session.githubContexts} />
       </div>
       {confirming && <ConfirmDelete title="Delete session?" action="Delete session"
         message={'Permanently delete this session from ' + displayDate(session.sessionDate) + '?'}

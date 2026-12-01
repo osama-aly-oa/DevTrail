@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUpRight, BookOpen, CalendarDays, ChartNoAxesCombined, ChevronRight, CircleHelp,
-  ClipboardList, Files, Flag, FolderKanban, GitBranch, LayoutDashboard, List, LogOut,
+  ArrowDown, ArrowUpRight, ChevronRight, FolderKanban, GitBranch, LayoutDashboard, List, LogOut,
   Menu, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, X,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -17,25 +16,15 @@ const sections = [
     { to: '/overview', label: 'Overview', icon: LayoutDashboard },
     { to: '/projects', label: 'Projects', icon: FolderKanban },
     { to: '/sessions', label: 'Sessions', icon: List },
-    { to: '/timeline', label: 'Timeline', icon: CalendarDays },
-    { to: '/roadmap', label: 'Roadmap', icon: Flag },
-  ] },
-  { name: 'Developer growth', links: [
-    { to: '/learning', label: 'Learning & Skills', icon: BookOpen },
-    { to: '/challenges', label: 'Challenges', icon: ClipboardList },
-    { to: '/analytics', label: 'Analytics', icon: ChartNoAxesCombined },
-    { to: '/insights', label: 'Insights', icon: BookOpen },
-    { to: '/reflection', label: 'Reflection', icon: CircleHelp },
-    { to: '/reports', label: 'Reports', icon: Files },
+    { to: '/journey', label: 'Journey', icon: GitBranch },
   ] },
   { name: 'Tools', links: [
-    { to: '/github', label: 'GitHub', icon: GitBranch },
     { to: '/settings', label: 'Settings', icon: Settings2 },
   ] },
 ];
 
 const commands = [
-  { to: '/sessions/new', label: 'Log a session', icon: List },
+  { to: '/sessions/new', label: 'New Session', icon: List },
   { to: '/projects/new', label: 'Create a project', icon: Plus },
   ...sections.flatMap(section => section.links),
   { to: '/search', label: 'Search records', icon: Search },
@@ -157,18 +146,18 @@ export function Workspace({ owner }: { owner: string }) {
           <X size={18} aria-hidden="true" />
         </button>
       </div>
-      <Link to="/sessions/new" title="Log a session" aria-label="Log a session" className="button primary sidebar-action" onClick={() => setMobileOpen(false)}>
-        <NotebookPen size={16} aria-hidden="true" /><span>Log a session</span><Plus size={15} className="sidebar-action-plus" aria-hidden="true" />
-      </Link>
       <nav className="app-nav" aria-label="Workspace navigation">
-        {sections.map(group => <div className="nav-group" key={group.name}>
-          <div className="nav-group-title">{group.name}</div>
-          {group.links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} title={label} aria-label={label} onClick={() => setMobileOpen(false)}>
+        {sections[0]!.links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} title={label} aria-label={label} onClick={() => setMobileOpen(false)}>
             <Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>
           </NavLink>)}
-        </div>)}
       </nav>
+      <Link to="/sessions/new" title="New Session" aria-label="New Session" className="button primary sidebar-action" onClick={() => setMobileOpen(false)}>
+        <NotebookPen size={16} aria-hidden="true" /><span>New Session</span><Plus size={15} className="sidebar-action-plus" aria-hidden="true" />
+      </Link>
       <div className="sidebar-account">
+        <NavLink className="icon-button" to="/settings" title="Settings" aria-label="Settings" onClick={() => setMobileOpen(false)}>
+          <Settings2 size={17} aria-hidden="true" />
+        </NavLink>
         <span className="account-avatar" aria-hidden="true">{owner.slice(0, 1).toUpperCase()}</span>
         <span className="account-name" title={owner}>{owner}</span>
         <button type="button" className="icon-button" aria-label="Sign out" title="Sign out" disabled={busy}

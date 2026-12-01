@@ -4,7 +4,7 @@ DevTrail helps a single owner record, understand, and improve their software eng
 
 ## Preserved V2 baseline under review
 
-The table and business rules below describe the behavior preserved in the V2 baseline. Approval to preserve this baseline covers the snapshot as a whole. Individual product requirements, specifications, and acceptance criteria require explicit human approval through the workflow in the README. [Spec-driven development](../README.md#spec-driven-development)
+The table and business rules below record the V2 baseline. The approved Development Journey Release supersedes the affected authoring, navigation, analytics, and GitHub rules. Existing records stay accessible. [Release requirements and acceptance criteria](../specs/003-development-journey-release/spec.md) · [Spec-driven development](../README.md#spec-driven-development)
 
 | Area | Implemented behavior |
 | --- | --- |

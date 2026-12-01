@@ -34,12 +34,13 @@ Login accepts usernames of 1–64 ASCII characters, starting with a letter or di
 | --- | --- |
 | `GET /projects` | Filters `q`, `status`, and pagination. Newest creation date and ID first. |
 | `POST /projects` | Requires `name`. Accepts `description`, `status`, `repositoryUrl`, `technologies`. Returns 201 with the project and its `Location`. |
-| `GET, PATCH, DELETE /projects/:id` | Reads, updates, or removes the project. Patches require one writable field. Deletion returns 409 while a session, challenge, or milestone references the project. |
+| `GET, PATCH, DELETE /projects/:id` | Reads, updates, or removes the project. Patches require one writable field. Deletion returns 409 for sessions or other protected historical records. |
 | `GET /sessions` | Filters `projectId`, `from`, `to`, `q`, `status`, `technology`, `category`, `tag`, `sort`, and pagination. `sort` is `newest` by default or `oldest`. Ties use creation date and ID. |
-| `POST /sessions` | Requires `projectId`, `sessionDate`, and a nonblank `workSummary` for a final session. Returns 201 with the session and its `Location`. |
-| `GET, PATCH, DELETE /sessions/:id` | Reads, updates, or removes a session. Reassignment removes old GitHub links. |
+| `POST /sessions` | Requires `projectId` and `sessionDate`. An explicit `final` write also requires nonblank `title` and `workSummary`. Returns 201 with the session and its `Location`. |
+| `GET, PATCH, DELETE /sessions/:id` | Reads, updates, or removes a session. Reassignment preserves saved GitHub snapshots. |
+| `POST /sessions/:id/finalize` | Accepts `{expectedRevision,changes?}`, and applies valid edits and finalization together. |
 
-Project status is `planned`, `active`, `on_hold`, `completed`, or `archived`. Session status is `draft` or `final`, defaulting to `final`. Additional writable session fields are `title`, `durationMinutes`, `workFocus`, `learningNotes`, `difficulties`, `solutions`, `nextSteps`, `technologies`, `tags`, `categories`, and `references`. Project and session resources include `id`, `createdAt`, and `updatedAt`. [Field limits](DATABASE.md#data-conventions)
+Project writes use `active`, `on_hold`, or `completed`. Reads retain legacy `planned` and `archived` values. Descriptions are optional. Session status is `draft` or `final`, defaulting to `draft` on create. New session fields include `technicalDecisions`, `challenges`, `githubSelection`, `revision`, and optional proposal provenance. Existing compatibility fields remain readable and writable from the legacy API. [Field limits](DATABASE.md#data-conventions) · [Release contracts](../specs/003-development-journey-release/contracts/rest-api.md)
 
 The activity category names are `Feature Development`, `Bug Fixing`, `Learning`, `Refactoring`, `Testing`, `Architecture & System Design`, `Documentation`, `DevOps & Deployment`, and `Code Review`.
 
@@ -68,19 +69,27 @@ Milestone and goal statuses are `planned`, `active`, and `completed`. Challenge 
 | --- | --- |
 | `GET /search` | Requires `q` and accepts `projectId` and `type`. Types are `projects`, `sessions`, `learning`, `technologies`, `challenges`, `milestones`, `reports`, and `github`. `data` maps the requested groups to up to eight matches each. Entries include an identifier, title, excerpt, and applicable navigation details. |
 | `GET /analytics` | Accepts `projectId`, `from`, `to`, `technology`, and `category`. Returns `totals`, `previous`, `days`, `learningDays`, `byProject`, `byTechnology`, `byCategory`, `challengeDays`, `milestoneDays`, `githubDays`, and `milestones` under `data`. `previous` uses the immediately preceding equally long period when both dates are supplied. |
+| `GET /analytics/overview` | Accepts optional `projectId`, `from` and `to`. Returns finalized-session activity and full-history streaks for the selected project scope. |
+| `GET /journey`, `GET /journey/stations/:date` | Returns paged finalized Daily or Weekly station summaries and original session references. |
 
 ## GitHub
 
 | Method and path | Contract |
 | --- | --- |
-| `GET /integrations/status` | Returns `{data:{github:{authenticated}}}`. The flag indicates whether the server has a GitHub token configured. |
+| `GET /integrations/status` | Returns GitHub read-token and branch-write configuration flags and AI availability. Repository-specific authorization is checked separately. |
 | `GET /github/repositories` | Returns an unpaginated repository list. |
 | `GET /github/repositories/:projectId` | Returns the connected repository or `{data:null}`. |
 | `POST /github/repositories` | Connects `{projectId,owner,name}` after validating access with GitHub. Returns 201. |
 | `POST /github/repositories/:projectId/sync` | Triggers a bounded refresh. Takes an empty body and returns the resulting repository. |
-| `DELETE /github/repositories/:projectId` | Disconnects and removes the imported activity and its links. |
+| `DELETE /github/repositories/:projectId` | Disconnects the current binding. Live imports are removed and saved evidence remains. |
+| `GET, POST /github/repositories/:projectId/branches` | Discovers branches or explicitly creates a branch with an idempotency key and a verified starting branch. |
+| `GET /github/repositories/:projectId/commits` | Discovers commits within branch context and supplies a signed selection scope. |
 | `GET /github/activity` | Paged list with `total` in addition to the standard page fields. Filters accept `projectId`, `sessionId`, `kind`, `q`, `from`, and `to`. |
 | `GET /github/activity/:id` | Returns one imported activity item. |
 | `GET, PUT /github/sessions/:sessionId/activity` | Reads or replaces linked activity. PUT accepts `{activityIds}` with up to 50 IDs belonging to the session project. |
 
 A repository includes `projectId`, `owner`, `name`, `defaultBranch`, `description`, `isPrivate`, `lastSyncAt`, `syncStatus`, `syncMessage`, and `url`. Status is `idle`, `syncing`, `synced`, `partial`, or `failed`. Activity includes `id`, `projectId`, `kind` (`commit` or `pull_request`), `externalId`, `title`, `url`, `author`, `occurredAt`, and `details`. Connection and sync share a local budget of eight calls per minute per owner. An upstream GitHub throttle yields HTTP 429 with `Retry-After`.
+
+## AI documentation and Evolution
+
+Private authorization is managed through `/projects/:projectId/ai-consents`. `POST /ai/session-proposals` returns reviewable proposals and a receipt for explicit acceptance. `GET /projects/:projectId/evolution` reads saved stages and their freshness. `POST /projects/:projectId/evolution/generate` explicitly creates or refreshes those stages. [Request schemas and failure cases](../specs/003-development-journey-release/contracts/rest-api.md#private-ai-authorization-and-session-proposals)

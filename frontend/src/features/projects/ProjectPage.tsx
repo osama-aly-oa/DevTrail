@@ -2,16 +2,16 @@ import { useCallback, useState } from 'react';
 import { ArrowUpRight, FileText, GitFork, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../../shared/api';
-import { displayTimestamp, isId } from '../../shared/domain';
-import { ConfirmDelete, Empty, Failure, Field, Loading, Notice, PageHeader } from '../../shared/ui';
+import { displayTimestamp, isId, todayInIstanbul } from '../../shared/domain';
+import { ConfirmDelete, Failure, Field, Loading, Notice, PageHeader } from '../../shared/ui';
 import { useResource } from '../../shared/useResource';
 import { ChallengeWorkspace, LearningPractice, LearningWorkspace, MilestoneWorkspace } from '../growth/GrowthPages';
-import { dateRange, formatDuration, listPage, metrics } from '../overview/data';
+import { dateRange, formatDuration, listPage, metrics, overviewMetrics } from '../overview/data';
 import type { Breakdown } from '../overview/data';
 import { SessionHistory } from '../sessions/SessionHistory';
-import { getGitHubActivity, getGitHubRepository } from '../github/api';
+import { associateRepository, disconnectRepository, getGitHubActivity, getGitHubRepository } from '../github/api';
 import { GitHubActivityLinks } from '../github/GitHubPicker';
-import { externalUrl } from '../v2/format';
+import { externalUrl, failureMessage } from '../v2/format';
 import { Markdown } from '../v2/Markdown';
 import { deleteProject, getProject, projectStatuses } from './api';
 import type { Project } from './api';
@@ -23,11 +23,9 @@ const tabs = {
 } as const;
 
 function ProjectSummary({ project, onDelete }: { project: Project; onDelete: () => void }) {
-  const load = useCallback((signal: AbortSignal) => metrics({ projectId: project.id }, signal), [project.id]);
+  const load = useCallback((signal: AbortSignal) => overviewMetrics({ projectId: project.id, to: todayInIstanbul() }, signal), [project.id]);
   const { result, retry } = useResource(load);
   const repository = project.repositoryUrl && externalUrl(project.repositoryUrl);
-  const milestoneCounts = result.status === 'ready' ? result.data.milestones : undefined;
-  const milestoneTotal = milestoneCounts ? milestoneCounts.planned + milestoneCounts.active + milestoneCounts.completed : 0;
   return <section className="v2-feature-panel v2-project-overview" aria-label="Project overview">
     <div className="v2-project-summary-head">
       <div className="v2-chips">
@@ -44,14 +42,12 @@ function ProjectSummary({ project, onDelete }: { project: Project; onDelete: () 
     </div>}
     {result.status === 'error' && <Failure message={result.error.message} retry={retry} />}
     {result.status === 'ready' && <div className="v2-metric-strip">
-      <div><strong>{formatDuration(result.data.totals.durationMinutes)}</strong><span>Recorded development time</span></div>
-      <div><strong>{result.data.totals.sessions}</strong><span>Finalized sessions</span></div>
-      <div><strong>{milestoneCounts?.completed ?? 0} / {milestoneTotal}</strong><span>Milestones completed</span>
-        {milestoneTotal > 0 && <progress value={milestoneCounts?.completed ?? 0} max={milestoneTotal} aria-label="Milestones completed" />}
-      </div>
+      <div><strong>{result.data.totals.recordedMinutes === null ? '—' : formatDuration(result.data.totals.recordedMinutes)}</strong><span>Recorded development time</span></div>
+      <div><strong>{result.data.totals.finalizedSessionCount}</strong><span>Finalized sessions</span></div>
+      <div><strong>{result.data.totals.activeDays}</strong><span>Active days</span></div>
     </div>}
     <div className="v2-project-summary-foot">
-      <Link className="text-link v2-inline-link" to={'/timeline?projectId=' + project.id}>View on timeline <ArrowUpRight size={14} aria-hidden="true" /></Link>
+      <Link className="text-link v2-inline-link" to={'/journey?projectId=' + project.id}>View Journey <ArrowUpRight size={14} aria-hidden="true" /></Link>
       <button type="button" className="button danger-outline" onClick={onDelete}>
         <Trash2 aria-hidden="true" size={16} /> Delete project
       </button>
@@ -77,9 +73,13 @@ function ActivityBreakdown({ title, rows, projectId, filter }: {
 
 function ProjectAnalytics({ projectId }: { projectId: string }) {
   const [period, setPeriod] = useState('all');
-  const load = useCallback((signal: AbortSignal) => metrics({
-    projectId, ...(period === 'all' ? {} : dateRange(Number(period))),
-  }, signal), [projectId, period]);
+  const load = useCallback(async (signal: AbortSignal) => {
+    const filters = { projectId, ...(period === 'all' ? {} : dateRange(Number(period))) };
+    const [overview, breakdown] = await Promise.all([
+      overviewMetrics({ to: todayInIstanbul(), ...filters }, signal), metrics(filters, signal),
+    ]);
+    return { totals: overview.totals, byTechnology: breakdown.byTechnology, byCategory: breakdown.byCategory };
+  }, [projectId, period]);
   const { result, retry } = useResource(load);
   return <section className="v2-page-sections">
     <div className="v2-growth-toolbar">
@@ -89,14 +89,17 @@ function ProjectAnalytics({ projectId }: { projectId: string }) {
           <option value="365">Last 365 days</option>
         </select>}
       </Field>
+      <Link className="text-link v2-inline-link" to={'/overview?projectId=' + projectId}>
+        View project activity <ArrowUpRight size={14} aria-hidden="true" />
+      </Link>
     </div>
     {result.status === 'loading' && <Loading>Loading project analytics…</Loading>}
     {result.status === 'error' && <Failure message={result.error.message} retry={retry} />}
     {result.status === 'ready' && <>
       <div className="v2-metric-strip">
-        <div><strong>{formatDuration(result.data.totals.durationMinutes)}</strong><span>Recorded development time</span></div>
-        <div><strong>{result.data.totals.sessions}</strong><span>Finalized sessions</span></div>
-        <div><strong>{result.data.totals.challengesSolved}</strong><span>Challenges solved</span></div>
+        <div><strong>{result.data.totals.recordedMinutes === null ? '—' : formatDuration(result.data.totals.recordedMinutes)}</strong><span>Recorded development time</span></div>
+        <div><strong>{result.data.totals.finalizedSessionCount}</strong><span>Finalized sessions</span></div>
+        <div><strong>{result.data.totals.activeDays}</strong><span>Active days</span></div>
       </div>
       <div className="v2-project-breakdowns">
         <ActivityBreakdown title="Time by technology" rows={result.data.byTechnology} projectId={projectId} filter="technology" />
@@ -107,30 +110,54 @@ function ProjectAnalytics({ projectId }: { projectId: string }) {
 }
 
 function ProjectGitHub({ projectId }: { projectId: string }) {
-  const load = useCallback(async (signal: AbortSignal) => {
-    const repo = await getGitHubRepository(projectId, signal);
-    const entries = repo ? (await getGitHubActivity(projectId, signal, 0, 12)).data : [];
-    return { repo, entries };
-  }, [projectId]);
+  const load = useCallback((signal: AbortSignal) => getGitHubRepository(projectId, signal), [projectId]);
   const { result, retry } = useResource(load);
-  if (result.status === 'loading') return <Loading>Loading GitHub activity…</Loading>;
+  const hasRepository = result.status === 'ready' && !!result.data;
+  const historicalActivity = useResource(useCallback(async (signal: AbortSignal) =>
+    hasRepository ? (await getGitHubActivity(projectId, signal, 0, 12)).data : [], [hasRepository, projectId]));
+  const [owner, setOwner] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  async function connect() {
+    setError('');
+    setBusy(true);
+    try { await associateRepository(projectId, owner.trim(), name.trim()); retry(); }
+    catch (error) { setError(failureMessage(error)); }
+    finally { setBusy(false); }
+  }
+  if (result.status === 'loading') return <Loading>Loading GitHub repository…</Loading>;
   if (result.status === 'error') return <Failure message={result.error.message} retry={retry} />;
-  const { repo, entries } = result.data;
-  if (!repo) return <Empty title="This project has no connected GitHub repository.">
-    <Link className="button primary" to={'/github?projectId=' + projectId}>Connect a repository</Link>
-  </Empty>;
+  const repo = result.data;
+  if (!repo) return <form className="v2-feature-panel form-stack" onSubmit={event => { event.preventDefault(); void connect(); }}>
+    <h2>Connect a GitHub repository</h2>
+    <Field label="GitHub owner">{bind => <input {...bind} value={owner} onChange={event => setOwner(event.target.value)} required />}</Field>
+    <Field label="Repository name">{bind => <input {...bind} value={name} onChange={event => setName(event.target.value)} required />}</Field>
+    {error && <p role="alert" className="inline-error">{error}</p>}
+    <button className="button primary" disabled={busy}>Connect repository</button>
+  </form>;
   const url = externalUrl(repo.url);
   return <section className="v2-feature-panel form-stack">
     <h2 className="v2-panel-title"><GitFork size={19} aria-hidden="true" /> {repo.owner}/{repo.name}</h2>
     {repo.description && <p>{repo.description}</p>}
-    <p className="v2-help">{repo.lastSyncAt ? 'Last successful sync ' + displayTimestamp(repo.lastSyncAt) : 'Never synchronized successfully'}
-      {' · '}{repo.syncStatus}</p>
-    {repo.syncMessage && <p className="v2-feature-notice">{repo.syncMessage}</p>}
+    <p className="v2-help">{repo.isPrivate ? 'Private repository' : 'Public repository'}
+      {repo.defaultBranch && ' · Default branch ' + repo.defaultBranch}</p>
+    {!repo.repositoryId && <p>Reconnect this repository to verify its current GitHub identity.</p>}
     <div className="v2-row-actions">
       {url && <a className="button secondary" href={url} target="_blank" rel="noreferrer">Open repository <ArrowUpRight size={14} aria-hidden="true" /></a>}
-      <Link className="button secondary" to={'/github?projectId=' + projectId}>Manage synchronization</Link>
+      <button className="button secondary" type="button" onClick={() => setConfirming(true)}>Disconnect repository</button>
     </div>
-    {entries.length > 0 ? <GitHubActivityLinks entries={entries} /> : <p className="v2-help">There is no imported activity available.</p>}
+    {historicalActivity.result.status === 'ready' && historicalActivity.result.data.length > 0 &&
+      <GitHubActivityLinks entries={historicalActivity.result.data} />}
+    {historicalActivity.result.status === 'error' &&
+      <Failure message={historicalActivity.result.error.message} retry={historicalActivity.retry} />}
+    {confirming && <ConfirmDelete title="Disconnect repository?" message="Saved session evidence will remain accessible."
+      action="Disconnect repository" onDismiss={() => setConfirming(false)} onConfirm={async () => {
+        await disconnectRepository(projectId);
+        setConfirming(false);
+        retry();
+      }} />}
   </section>;
 }
 

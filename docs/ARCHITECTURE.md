@@ -23,10 +23,14 @@ The Markdown renderer escapes content and validates supported link protocols. At
 
 ## External integrations
 
-**GitHub.** The client makes read-only requests to the official API using an optional server token. Bounded pagination, outbound timeouts, retry-after handling, and a database lease limit synchronized work. A successful transaction updates the repository status and upserts its activity. Failed refreshes preserve the last successful activity. Repo identity and external activity IDs are unique within their applicable scopes. Imported GitHub content remains untrusted. [GitHub pagination](https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api)
+**GitHub.** The server uses a fixed GitHub REST origin and bounded read requests. Multiple projects can bind the same repository ID. The session editor pins a branch head, scopes selected commits and retains saved provenance independently of the active binding. Explicit branch creation uses a separate write PAT and a durable request receipt. Legacy synchronization retains its lease and retry behavior.
+
+**OpenAI.** Synchronous structured requests pass through server-side evidence validation and fixed-origin transport. Project, verified repository, purpose and disclosure version scope private consent. Dispatch checks and revocation use the same project lock. Provider calls are bounded and raw inputs stay out of diagnostics. Applying proposals requires an owner action. Evolution compares source and result versions before replacing saved stages. [Provider contracts](../specs/003-development-journey-release/contracts/integrations.md)
 
 ## Query and reporting design
 
 Analytics read a consistent snapshot of canonical records. Session time comes from recorded, finalized sessions. Projects with work can be compared without storing aggregate counters. When several technologies or categories share a session, minutes are split evenly within each breakdown and integer remainder minutes go to the earliest labels. Each matching label still counts that session. Learning activity derives from learning notes and the Learning category. Date-only and timestamp events group in the Istanbul calendar. Search uses bounded database queries.
+
+The release Overview uses period-based finalized counts and full-history streaks in the selected project scope. Daily and Weekly Journey group finalized dates without calling an AI provider. React Flow renders a shared canvas for those modes and persisted Evolution stages. [Release plan](../specs/003-development-journey-release/plan.md)
 
 Reports are stored as reviewed Markdown snapshots. The frontend renders the report and can download Markdown or hand its print layout to the browser for PDF. Settings export a JSON snapshot of workspace records and integration metadata. Binary attachments are available from their sessions. [Database design](DATABASE.md)

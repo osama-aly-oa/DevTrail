@@ -1,11 +1,11 @@
 # DevTrail
 
-DevTrail is a private developer growth workspace. Record development sessions, follow project milestones, build a technical knowledge base, and review your progress using data from your own work.
+DevTrail is a private workspace for recording development sessions and reviewing your development journey.
 
-- Overview and analytics show recorded time, activity trends, streaks, and recent work.
-- Project workspaces connect sessions, learning, milestones, challenges, and GitHub activity.
-- Write sessions, insights, reflections, and reports manually. Reports can also start from a summary of saved records.
-- Learning goals, technical reflections, and saved reports keep evidence and self-assessment visible.
+- Overview shows finalized sessions, recorded time, streaks, project activity, and a day-by-day heatmap.
+- Record a draft with just a project and date. Finalize with a title and work summary. GitHub context and AI proposals are optional.
+- Explore Daily and Weekly Journey and generate an evidence-linked Project Evolution for an individual project.
+- Existing development and growth records remain accessible from project history and search.
 - Global search, a command palette, and system, light, and dark themes are available throughout the workspace.
 
 The monorepo uses React, TypeScript, Vite, Tailwind CSS, React Router, Axios, and Redux Toolkit on the frontend. The backend uses Node.js, Express, TypeScript, Zod, Prisma, and PostgreSQL. The single owner signs in with a PostgreSQL-backed server session. [Architecture](docs/ARCHITECTURE.md)
@@ -44,11 +44,15 @@ npm run dev
 
 Open [the local workspace](http://127.0.0.1:5173) and sign in as the provisioned owner. The browser origin must match `APP_ORIGIN` exactly. Vite proxies `/api` to the backend on port 3000. Set the frontend process variable `DEVTRAIL_API_PORT` if you change that port.
 
-For an existing database, run `npm run db:status` and `npm run db:migrate` from `backend/` with its existing connection configuration. The V2 migration adds fields and tables and retains existing records. Existing projects default to Active and existing sessions default to Final. [Database design](docs/DATABASE.md)
+For an existing database, back up and rehearse the upgrade before applying pending migrations via `npm run db:migrate` from `backend/`. The Journey migrations preserve existing records, including finalized sessions without titles. New API session creates default to Draft. [Database design](docs/DATABASE.md)
 
 ## GitHub setup
 
-Connect a GitHub repository to a project in **GitHub**, then select **Sync now**. Public repositories work without a token. For an authorized private repository, set `GITHUB_TOKEN` on the backend to a fine-grained token with read access to Contents and Pull requests on the selected repositories. Synchronization imports up to 90 default-branch commits and 90 recently updated pull requests per refresh. The GitHub token stays in backend configuration. [GitHub REST API documentation](https://docs.github.com/en/rest)
+Connect a repository in the project's **GitHub** tab. Public repositories support anonymous reads. Set the backend `GITHUB_TOKEN` to a fine-grained PAT with Contents read for authorized private repositories. Grant Pull requests read only if using legacy sync. Set the separate optional `GITHUB_BRANCH_WRITE_TOKEN` with Contents write for explicit branch creation. Review the suggested commits in the session editor before saving. [GitHub REST API documentation](https://docs.github.com/en/rest)
+
+## AI setup
+
+Set `OPENAI_API_KEY` and `OPENAI_MODEL` on the backend to enable session proposals and Project Evolution. The owner reviews proposals before applying them. Private repository content requires a separate grant for the project, repository and purpose. Revocation applies to later dispatches. Check the provider project's data controls before using real private content. [Provider contract](specs/003-development-journey-release/contracts/integrations.md#openai)
 
 <a name="frontend-verification"></a>
 <a name="testing-and-build"></a>
@@ -67,7 +71,7 @@ Run the backend checks from `backend/` and frontend checks from `frontend/`.
 
 GitHub Actions runs these checks on pull requests targeting `main` and on pushes to `main`, using PostgreSQL 18. [Backend CI](.github/workflows/backend-ci.yml) · [Frontend CI](.github/workflows/frontend-ci.yml)
 
-Set `TEST_DATABASE_URL` to a dedicated `devtrail_test_*` database, separate from the application database. The PostgreSQL suite applies both migrations in an isolated fixture schema and cleans up that schema when finished.
+Set `TEST_DATABASE_URL` to a dedicated `devtrail_test_*` database, separate from the application database. The PostgreSQL suite applies all migrations in an isolated fixture schema and cleans up that schema when finished.
 
 For browser tests, migrate and seed a dedicated `devtrail_test_*` database with fixture credentials. Build both packages, provide `E2E_DATABASE_URL`, `E2E_OWNER_USERNAME`, and `E2E_OWNER_PASSWORD`, then run `npx playwright install chromium` and `npm run test:e2e` from `frontend/`. Set `E2E_CHROMIUM_PATH` to use an installed Chromium browser and `E2E_CAPTURE=1` to save screenshots in `frontend/test-results/`. The suite starts the API on port 3102 and Vite preview on port 5174. Override the defaults with `E2E_API_PORT` and `E2E_BROWSER_PORT`. [Local verification and release status](docs/ROADMAP.md)
 

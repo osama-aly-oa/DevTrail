@@ -26,6 +26,7 @@ model Project {
   insights         Insight[]
   reflections      Reflection[]
   githubRepository GithubRepository?
+  evolution ProjectEvolution?
 
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "project_order_idx")
   @@map("project")
@@ -45,6 +46,12 @@ model DevelopmentSession {
   difficulties    String?
   solutions       String?
   nextSteps       String?
+  technicalDecisions String?
+  challengesNotes String? @map("challengesNotes")
+  revision        Int                 @default(0)
+  clientRequestId String?             @unique(map: "development_session_client_request_id_key") @db.Uuid
+  createRequestDigest String?
+  generatedFields Json?
   technologies    String[]            @default([])
   tags            String[]            @default([])
   categories      String[]            @default([])
@@ -58,6 +65,7 @@ model DevelopmentSession {
   insights        Insight[]           @relation("InsightSessions")
   reflections     Reflection[]        @relation("ReflectionSessions")
   githubLinks     GithubSessionLink[]
+  githubContexts  SessionGithubContext[]
 
   @@index([sessionDate(sort: Desc), createdAt(sort: Desc), id(sort: Desc)], map: "development_session_order_idx")
   @@index([projectId, sessionDate(sort: Desc), createdAt(sort: Desc), id(sort: Desc)], map: "development_session_project_order_idx")
@@ -123,7 +131,7 @@ model Challenge {
 model LearningGoal {
   id            BigInt               @id @default(autoincrement())
   projectId     BigInt?
-  project       Project?             @relation(fields: [projectId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  project       Project?             @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   technology    String
   title         String
   notes         String?
@@ -142,7 +150,7 @@ model LearningGoal {
 model Report {
   id        BigInt    @id @default(autoincrement())
   projectId BigInt?
-  project   Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   title     String
   kind      String
   content   String
@@ -158,7 +166,7 @@ model Report {
 model Insight {
   id        BigInt               @id @default(autoincrement())
   projectId BigInt?
-  project   Project?             @relation(fields: [projectId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  project   Project?             @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   title     String
   kind      String
   content   String
@@ -173,7 +181,7 @@ model Insight {
 model Reflection {
   id        BigInt               @id @default(autoincrement())
   projectId BigInt?
-  project   Project?             @relation(fields: [projectId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  project   Project?             @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   question  String
   answer    String
   feedback  String?
@@ -198,8 +206,90 @@ model GithubRepository {
   syncMessage   String?
   syncStartedAt DateTime?        @db.Timestamptz(3)
   activities    GithubActivity[]
+  repositoryId BigInt?
+  bindingRevision Int @default(dbgenerated("nextval('github_repository_binding_revision_seq'::regclass)"))
 
+  @@index([repositoryId])
   @@map("github_repository")
+}
+
+model SessionGithubContext {
+  id              BigInt @id @default(autoincrement())
+  sessionId       BigInt
+  session         DevelopmentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  sourceProjectId BigInt
+  repositoryId    BigInt?
+  owner           String
+  name            String
+  visibility      String
+  branch          String?
+  headSha         String?
+  recordedAt      DateTime @default(now()) @db.Timestamptz(3)
+  archivedAt      DateTime? @db.Timestamptz(3)
+  legacyActivity  Json?
+  commits         SessionGithubCommit[]
+
+  @@index([sessionId])
+  @@index([repositoryId, sessionId])
+  @@map("session_github_context")
+}
+
+model SessionGithubCommit {
+  contextId  BigInt
+  context    SessionGithubContext @relation(fields: [contextId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  sha        String
+  position   Int
+  subject    String
+  authoredAt DateTime @db.Timestamptz(3)
+
+  @@id([contextId, sha])
+  @@index([sha, contextId])
+  @@map("session_github_commit")
+}
+
+model BranchCreationReceipt {
+  ownerId Int @db.SmallInt
+  idempotencyKey String @db.Uuid
+  requestDigest String
+  projectId BigInt
+  repositoryId BigInt
+  ref String
+  startSha String
+  status String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  @@id([ownerId, idempotencyKey])
+  @@index([status, updatedAt])
+  @@map("branch_creation_receipt")
+}
+
+model PrivateAiConsent {
+  ownerId Int @db.SmallInt
+  projectId BigInt
+  repositoryId BigInt
+  provider String
+  purpose String
+  revision Int @default(1)
+  disclosureVersion String
+  grantedAt DateTime @default(now()) @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  @@id([ownerId, projectId, repositoryId, provider, purpose])
+  @@index([projectId])
+  @@map("private_ai_consent")
+}
+
+model ProjectEvolution {
+  projectId BigInt @id
+  project Project @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  revision Int
+  algorithmVersion Int
+  schemaVersion Int
+  sourceFingerprint String
+  generatedAt DateTime @db.Timestamptz(3)
+  model String
+  stages Json
+  sourceSessionIds String[]
+  @@map("project_evolution")
 }
 
 model GithubActivity {

@@ -50,7 +50,12 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
   }
 
   const githubToken = env.GITHUB_TOKEN?.trim() || undefined;
-  return { port, database, sessionSecret, origin: origin.origin, secureCookies, trustedProxies, githubToken };
+  const githubBranchWriteToken = env.GITHUB_BRANCH_WRITE_TOKEN?.trim() || undefined;
+  const openAiKey = env.OPENAI_API_KEY?.trim() || undefined;
+  const openAiModel = env.OPENAI_MODEL?.trim() || undefined;
+  if (openAiModel && !/^[a-zA-Z0-9_.:-]{1,128}$/.test(openAiModel)) throw new Error('Invalid OPENAI_MODEL.');
+  return { port, database, sessionSecret, origin: origin.origin, secureCookies, trustedProxies, githubToken,
+    githubBranchWriteToken, openAiKey, openAiModel };
 }
 
 export type Config = ReturnType<typeof readConfig>;

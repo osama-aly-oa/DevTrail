@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import { FileText, Save } from 'lucide-react';
 import { Link } from 'react-router';
 import { isCalendarDate, optionalText, textError, todayInIstanbul } from '../../shared/domain';
@@ -8,22 +8,31 @@ import type { Project } from '../projects/api';
 import { externalUrl, splitList } from '../v2/format';
 import { categories } from './api';
 import type { DevelopmentSession, SessionInput } from './api';
+import type { GitHubSelection } from '../github/api';
+import { SessionGithubContext } from '../github/SessionGithubContext';
+import { SessionStudio } from './SessionStudio';
+import { proposalFields } from './ai';
+import type { ProposalField } from './ai';
 import '../v2/features.css';
 
 export const sessionTextFields = [
   { name: 'title', label: 'Session title', max: 160 },
   { name: 'workSummary', label: 'Work summary', max: 5_000 },
-  { name: 'workFocus', label: 'Work focus', max: 240 },
+  { name: 'technicalDecisions', label: 'Technical decisions', max: 5_000 },
   { name: 'learningNotes', label: 'Learning notes', max: 5_000 },
-  { name: 'difficulties', label: 'Difficulties', max: 5_000 },
-  { name: 'solutions', label: 'Solutions and lessons learned', max: 5_000 },
-  { name: 'nextSteps', label: 'Next steps', max: 5_000 },
+  { name: 'challenges', label: 'Challenges', max: 5_000 },
 ] as const;
 
 type SessionTextField = typeof sessionTextFields[number]['name'];
 export type SessionDraft = Record<SessionTextField, string> & {
   projectId: string; sessionDate: string; durationMinutes: string;
   technologies: string; tags: string; categories: string[]; references: string;
+  githubSelection?: GitHubSelection;
+  approved?: {
+    receipt: string;
+    values: Partial<Record<ProposalField, string>>;
+    originals: Partial<Record<ProposalField, string>>;
+  };
 };
 
 export function makeSessionDraft(session?: DevelopmentSession, projectId = ''): SessionDraft {
@@ -32,12 +41,10 @@ export function makeSessionDraft(session?: DevelopmentSession, projectId = ''): 
     sessionDate: session?.sessionDate ?? todayInIstanbul(),
     durationMinutes: session?.durationMinutes?.toString() ?? '',
     title: session?.title ?? '',
-    workFocus: session?.workFocus ?? '',
     workSummary: session?.workSummary ?? '',
     learningNotes: session?.learningNotes ?? '',
-    difficulties: session?.difficulties ?? '',
-    solutions: session?.solutions ?? '',
-    nextSteps: session?.nextSteps ?? '',
+    technicalDecisions: session?.technicalDecisions ?? '',
+    challenges: session?.challenges ?? '',
     technologies: session?.technologies?.join(', ') ?? '',
     tags: session?.tags?.join(', ') ?? '',
     categories: session?.categories ?? [],
@@ -45,20 +52,40 @@ export function makeSessionDraft(session?: DevelopmentSession, projectId = ''): 
   };
 }
 
-export function SessionEditor({ projects, draft, onEdit, onSave, busy, error, editing, returnUrl }: {
-  projects: Project[]; draft: SessionDraft; onEdit: (draft: SessionDraft) => void;
-  onSave: (data: SessionInput) => void; busy: boolean; error: string; editing?: boolean; returnUrl?: string;
+export function SessionEditor({ projects, draft, onEdit, onSave, busy, error, finalized, sessionId, revision, returnUrl }: {
+  projects: Project[]; draft: SessionDraft; onEdit: Dispatch<SetStateAction<SessionDraft>>;
+  onSave: (data: SessionInput) => void; busy: boolean; error: string; finalized?: boolean; returnUrl?: string;
+  sessionId?: string; revision?: number;
 }) {
   const [errors, setErrors] = useState<Partial<Record<keyof SessionDraft, string>>>({});
+  const [editorVersion, setEditorVersion] = useState(0);
+  const pending = draft.approved;
+  const accepted = pending ? proposalFields.filter(key => pending.values[key] && draft[key].trim()) : [];
   function edit<K extends keyof SessionDraft>(field: K, value: SessionDraft[K]) {
-    onEdit({ ...draft, [field]: value });
+    setEditorVersion(version => version + 1);
+    onEdit(current => ({ ...current, [field]: value, ...(field === 'projectId' ? { githubSelection: undefined, approved: undefined }
+      : field === 'sessionDate' ? { approved: undefined } : {}) }));
+  }
+  function applyProposal(receipt: string, values: Partial<Record<ProposalField, string>>) {
+    if (pending?.receipt !== receipt && accepted.some(field => values[field] === undefined)) return false;
+    const originals = pending?.receipt === receipt ? { ...pending.originals } : {};
+    for (const field of proposalFields) {
+      if (values[field] !== undefined) originals[field] ??= pending?.originals[field] ?? draft[field];
+    }
+    const prior = pending?.receipt === receipt ? pending.values : undefined;
+    onEdit(current => ({ ...current, ...values, approved: { receipt, originals, values: { ...prior, ...values } } }));
+    return true;
+  }
+  function undoProposals() {
+    setEditorVersion(version => version + 1);
+    onEdit(current => ({ ...current, ...current.approved?.originals, approved: undefined }));
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    const status = submitter instanceof HTMLButtonElement && submitter.value === 'draft' ? 'draft' : 'final';
+    const status = submitter instanceof HTMLButtonElement && submitter.value === 'final' ? 'final' : 'draft';
     const durationMinutes = draft.durationMinutes.trim() ? Number(draft.durationMinutes) : null;
     const references = splitList(draft.references, 'links');
     const technologies = splitList(draft.technologies);
@@ -77,7 +104,7 @@ export function SessionEditor({ projects, draft, onEdit, onSave, busy, error, ed
         ? 'Enter up to 24 tags with at most 80 characters each.' : undefined,
     };
     for (const { name, label, max } of sessionTextFields) {
-      nextErrors[name] = textError(draft[name], label, max, name === 'workSummary' && status === 'final');
+      nextErrors[name] = textError(draft[name], label, max, (name === 'workSummary' || name === 'title') && status === 'final');
     }
     setErrors(nextErrors);
     if (Object.values(nextErrors).some(Boolean)) {
@@ -86,16 +113,20 @@ export function SessionEditor({ projects, draft, onEdit, onSave, busy, error, ed
     }
     onSave({
       projectId: draft.projectId, sessionDate: draft.sessionDate, durationMinutes, status, references, technologies, tags,
-      title: optionalText(draft.title), workSummary: draft.workSummary.trim(), workFocus: optionalText(draft.workFocus),
-      learningNotes: optionalText(draft.learningNotes), difficulties: optionalText(draft.difficulties),
-      solutions: optionalText(draft.solutions), nextSteps: optionalText(draft.nextSteps), categories: draft.categories,
+      title: optionalText(draft.title), workSummary: draft.workSummary.trim(),
+      technicalDecisions: optionalText(draft.technicalDecisions), learningNotes: optionalText(draft.learningNotes),
+      challenges: optionalText(draft.challenges), categories: draft.categories,
+      githubSelection: draft.githubSelection,
+      generatedFields: pending && accepted.length ? { receipt: pending.receipt,
+        keys: accepted.filter(key => draft[key].trim() === pending.values[key]),
+        editedKeys: accepted.filter(key => draft[key].trim() !== pending.values[key]) } : undefined,
     });
   }
 
   return <form className="form-stack v2-session-editor" onSubmit={submit} noValidate>
-    <div className="form-grid">
+    <div className="form-grid studio-context">
       <Field label="Project" error={errors.projectId}>
-        {binding => <select {...binding} name="projectId" required value={draft.projectId}
+        {binding => <select {...binding} name="projectId" required value={draft.projectId} disabled={accepted.length > 0}
           onChange={event => edit('projectId', event.target.value)}>
           <option value="">Choose a project</option>
           {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
@@ -103,21 +134,29 @@ export function SessionEditor({ projects, draft, onEdit, onSave, busy, error, ed
       </Field>
       <Field label="Session date" error={errors.sessionDate}>
         {binding => <input {...binding} type="date" name="sessionDate" min="0001-01-01" max={todayInIstanbul()} required
-          value={draft.sessionDate} onChange={event => edit('sessionDate', event.target.value)} />}
-      </Field>
-      <Field label="Session title" error={errors.title} optional>
-        {binding => <input {...binding} name="title" dir="auto" value={draft.title} onChange={event => edit('title', event.target.value)} />}
+          value={draft.sessionDate} disabled={accepted.length > 0} onChange={event => edit('sessionDate', event.target.value)} />}
       </Field>
       <Field label="Duration in minutes" error={errors.durationMinutes} optional>
         {binding => <input {...binding} name="durationMinutes" type="number" min={1} max={1440} step={1}
           value={draft.durationMinutes} onChange={event => edit('durationMinutes', event.target.value)} />}
       </Field>
     </div>
-    {sessionTextFields.filter(field => field.name !== 'title').map(({ name, label }) => <Field key={name}
+    {accepted.length > 0 && <p className="v2-help">Save or undo applied proposals before changing the project or date.{' '}
+      <button type="button" className="text-link" onClick={undoProposals}>Undo applied proposals</button>
+    </p>}
+    {draft.projectId && <SessionGithubContext key={'github-' + draft.projectId} projectId={draft.projectId}
+      onChange={selection => edit('githubSelection', selection)} />}
+    {draft.projectId && <SessionStudio key={'studio-' + draft.projectId} projectId={draft.projectId} sessionDate={draft.sessionDate}
+      sessionId={sessionId} revision={revision} selection={draft.githubSelection} editorVersion={editorVersion} onApply={applyProposal} />}
+    <div className="studio-review">
+      <div className="studio-field studio-title">
+      <Field label="Session title" error={errors.title} optional>
+        {binding => <input {...binding} name="title" dir="auto" value={draft.title} onChange={event => edit('title', event.target.value)} />}
+      </Field>
+      </div>
+    {sessionTextFields.filter(field => field.name !== 'title').map(({ name, label }) => <div key={name} className={'studio-field studio-' + name}><Field
       label={label} error={errors[name]} optional={name !== 'workSummary'}>
-      {binding => name === 'workFocus'
-        ? <input {...binding} name={name} dir="auto" value={draft[name]} onChange={event => edit(name, event.target.value)} />
-        : <>
+      {binding => <>
           <textarea {...binding} name={name} rows={name === 'workSummary' ? 5 : 3} dir="auto"
             aria-describedby={name === 'workSummary'
               ? [binding.id + '-hint', binding['aria-describedby']].filter(Boolean).join(' ')
@@ -127,7 +166,8 @@ export function SessionEditor({ projects, draft, onEdit, onSave, busy, error, ed
             Required for a final session. You can leave it blank when saving a draft.
           </p>}
         </>}
-    </Field>)}
+    </Field></div>)}
+    </div>
     <p className="v2-help">Notes support Markdown links, lists, and fenced code snippets.</p>
     <div className="form-grid">
       <Field label="Technologies" error={errors.technologies} optional>
@@ -158,7 +198,7 @@ export function SessionEditor({ projects, draft, onEdit, onSave, busy, error, ed
         <FileText size={16} aria-hidden="true" /> Save draft
       </button>
       <button className="button primary" type="submit" value="final" disabled={busy}>
-        <Save size={16} aria-hidden="true" /> {busy ? 'Saving…' : editing ? 'Save changes' : 'Save session'}
+        <Save size={16} aria-hidden="true" /> {busy ? 'Saving…' : finalized ? 'Save changes' : 'Finalize session'}
       </button>
     </div>
   </form>;

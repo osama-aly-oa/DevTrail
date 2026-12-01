@@ -5,6 +5,7 @@ import type { Resource } from '../../shared/api';
 import { ConfirmDelete, Failure, Field, Loading } from '../../shared/ui';
 import { useResource } from '../../shared/useResource';
 import { getSessionActivity, setSessionActivity } from '../github/api';
+import type { SavedContext } from '../github/api';
 import { GitHubActivityLinks, GitHubPicker } from '../github/GitHubPicker';
 import { failureMessage } from '../v2/format';
 
@@ -138,10 +139,22 @@ function LinkedActivity({ sessionId, projectId }: { sessionId: string; projectId
   </>;
 }
 
-export function SessionEvidence({ sessionId, projectId }: { sessionId: string; projectId: string }) {
+export function SessionEvidence({ sessionId, projectId, contexts }: { sessionId: string; projectId: string; contexts?: SavedContext[] }) {
   const [showAttachments, setShowAttachments] = useState(false);
   const [showActivity, setShowActivity] = useState(false);
   return <aside className="v2-session-evidence" aria-label="Session evidence">
+    {Boolean(contexts?.length) && <details className="v2-feature-panel v2-collapsible" open>
+      <summary>Saved GitHub context</summary>
+      {contexts?.map(context => <section key={context.id} className="v2-feature-panel">
+        <h3>{context.owner}/{context.name}{context.branch && ' · ' + context.branch}</h3>
+        {context.archivedAt && <span className="muted">Historical context</span>}
+        {context.commits.length > 0 && <ul className="v2-record-list">{context.commits.map(commit => <li key={commit.sha}>
+          <code>{commit.sha.slice(0, 7)}</code> {commit.subject}
+        </li>)}</ul>}
+        {context.legacyActivity?.some(item => item.kind === 'pull_request') && <GitHubActivityLinks
+          entries={context.legacyActivity.filter(item => item.kind === 'pull_request')} />}
+      </section>)}
+    </details>}
     <details className="v2-feature-panel v2-collapsible" onToggle={event => {
       if (event.currentTarget.open) setShowAttachments(true);
     }}>

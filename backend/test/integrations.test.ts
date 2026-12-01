@@ -11,9 +11,9 @@ const pull = { number: 42, title: 'Fixture pull request', user: { login: 'contri
 describe('GitHub REST client', () => {
   it('paginates relative to the official API, deduplicates items and sends a read-only request', async () => {
     const fetcher = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json({ owner: { login: coordinates.owner }, name: coordinates.name, default_branch: 'main',
+      .mockResolvedValueOnce(Response.json({ id: 71, owner: { login: coordinates.owner }, name: coordinates.name, default_branch: 'main',
         description: null, private: true }))
-      .mockResolvedValueOnce(Response.json([commit], { headers: { Link: '<https://example.invalid/path>; rel="next"' } }))
+      .mockResolvedValueOnce(Response.json([commit], { headers: { Link: '<https://api.github.com/repositories/71/commits?page=2>; rel="next"' } }))
       .mockResolvedValueOnce(Response.json([commit]))
       .mockResolvedValueOnce(Response.json([pull]));
     const client = createGithubClient('fixture-token', fetcher);
@@ -35,8 +35,22 @@ describe('GitHub REST client', () => {
     for (const [, options] of fetcher.mock.calls) {
       expect(new Headers(options?.headers).get('Authorization')).toBe('Bearer fixture-token');
       expect(options?.method).toBeUndefined();
-      expect(options?.redirect).toBe('error');
+      expect(options?.redirect).toBe('manual');
     }
+  });
+
+  it('keeps credentials on GitHub and uses the write scope only on explicitly created refs', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { Location: 'https://example.invalid/credential' } }))
+      .mockResolvedValueOnce(Response.json({ ref: 'refs/heads/session-fixture', object: { sha: commit.sha } }, { status: 201 }));
+    const client = createGithubClient('read-fixture', fetcher, 'write-fixture');
+    const signal = new AbortController().signal;
+    await expect(client.metadata(coordinates, signal)).rejects.toMatchObject({ code: 'GITHUB_UNAVAILABLE' });
+    await client.createBranch(coordinates, 'session-fixture', commit.sha, signal);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(new Headers(fetcher.mock.calls[0][1]?.headers).get('Authorization')).toBe('Bearer read-fixture');
+    expect(new Headers(fetcher.mock.calls[1][1]?.headers).get('Authorization')).toBe('Bearer write-fixture');
+    expect(fetcher.mock.calls[1][1]?.method).toBe('POST');
   });
 
   it('reports an upstream cooldown and avoids additional network calls during it', async () => {
