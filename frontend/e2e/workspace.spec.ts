@@ -279,16 +279,19 @@ test('filters and pages grouped history, recovers from read failure and fits a n
   );
   await expect(page.getByText('Other project fixture entry.')).toHaveCount(0);
   await expect(page.getByText('Earlier fixture entry.')).toHaveCount(0);
+  const entries = group.locator('.timeline-event summary');
   await page.getByRole('link', { name: 'Next page' }).click();
-  await page.locator('.timeline-event summary').click();
+  await expect(entries).toHaveCount(1);
+  await entries.click();
   await expect(page.getByText(name + ' entry 0.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Next page' })).toHaveCount(0);
   await page.reload();
-  await page.locator('.timeline-event summary').click();
+  await entries.click();
   await expect(page.getByText(name + ' entry 0.')).toBeVisible();
   expect(new URL(page.url()).searchParams.get('projectId')).toBe(primary);
   await page.goBack();
-  await page.locator('.timeline-event summary').first().click();
+  await expect(entries).toHaveCount(20);
+  await entries.first().click();
   await expect(page.getByText(name + ' entry 20.')).toBeVisible();
   expect(new URL(page.url()).searchParams.get('offset')).toBeNull();
 
