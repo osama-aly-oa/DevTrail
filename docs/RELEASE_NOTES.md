@@ -1,4 +1,4 @@
-# DevTrail v1.0.0 · Proposed release notes
+# DevTrail v1.0.0 · Release notes
 
 DevTrail gives one owner a private workspace to record development work, follow project progress, and find lessons and challenges in their original context.
 

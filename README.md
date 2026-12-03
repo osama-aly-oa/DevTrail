@@ -9,7 +9,7 @@ DevTrail is a private, single-owner workspace for documenting software developme
 
 ## Screenshots
 
-Screenshots show the running release candidate with synthetic projects and sessions.
+Screenshots show DevTrail v1.0.0 with synthetic projects and sessions.
 
 ![Overview showing finalized activity, recorded time, and a year heatmap](docs/screenshots/overview.png)
 
@@ -111,6 +111,6 @@ Use Python 3.11 or newer as `python` with the checked-in skills. For Spec Kit CL
 
 The deployment target serves `frontend/dist/` and the built Express API under one HTTPS origin. Forward `/api/*` to Express and serve the SPA entry point for browser routes. Set `NODE_ENV=production`, `APP_ORIGIN` to the HTTPS origin, and `TRUSTED_PROXY_IPS` to the explicitly trusted addresses when TLS terminates upstream. Apply migrations and provision the owner as needed before `npm start`. `GET /api/v1/health` provides HTTP liveness.
 
-Production deployment remains gated on staging HTTPS and proxy validation, scoped private GitHub reads and branch writes, and review of historical GitHub evidence whose stored visibility may be stale. Use synthetic or independently verified public evidence for demonstrations. [Release gates and technical debt](docs/ROADMAP.md#v100-release-preparation) · [Proposed v1.0.0 release notes](docs/RELEASE_NOTES.md)
+Production deployment remains gated on staging HTTPS and proxy validation, scoped private GitHub reads and branch writes, and review of historical GitHub evidence whose stored visibility may be stale. Use synthetic or independently verified public evidence for demonstrations. [Release gates and technical debt](docs/ROADMAP.md#v100-release-preparation) · [v1.0.0 release notes](docs/RELEASE_NOTES.md)
 
 [Requirements](docs/REQUIREMENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Database](docs/DATABASE.md) · [API](docs/API.md) · [Roadmap](docs/ROADMAP.md)
