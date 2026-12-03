@@ -1,8 +1,10 @@
 # Tasks — DevTrail Development Journey Release
 
-**Status** · Ready for human review. The specification, plan, and engineering decisions are approved.
+**Status** · The original release checklist remains in effect. Phase 05 implementation tasks are pending approval of the revised plan.
 
 **Inputs** · [Specification](spec.md) · [Plan](plan.md) · [Research](research.md) · [Data model](data-model.md) · [REST contracts](contracts/rest-api.md) · [Provider contracts](contracts/integrations.md) · [Verification guide](quickstart.md) · [Constitution](../../.specify/memory/constitution.md)
+
+**Phase 05** · [Comprehensive Mock AI experience and repository cleanup](#phase-05--comprehensive-mock-ai-experience-and-repository-cleanup)
 
 ## Checklist format
 
@@ -62,10 +64,12 @@ Each task has a sequential ID and repository-relative paths. Story tasks carry a
 
 ## Phase 8 — US6 · Draft and review AI-assisted documentation (P2)
 
+The provider-specific work below records the original release. Phase 05 supersedes OpenAI and Ollama integration work.
+
 **Independent acceptance** · Generate a notes-only preview and then all five supported fields from fixture evidence. Regenerate one field without touching other saved values. Inspect mocked requests to show that missing, revoked or out-of-scope consent sends no private content. Keep draft and manual work usable after failure. SC-005.
 
 - [X] T022 [P] [US6] Add controlled provider and consent tests in `backend/test/ai.test.ts` and `backend/test/postgres.test.ts`. Cover secret and prompt-injection input, refusal, truncation/invalid evidence, timeout, cancellation/replay, stale revisions, unauthorized bytes and the revocation dispatch race.
-- [X] T023 [US6] Implement the synchronous Responses adapter in `backend/src/integrations/openai.ts` and validate backend-only settings in `backend/src/config.ts`. Apply approved strict schemas, independent validation, deadlines, input/output budgets, admission and sanitized telemetry. Follow the [OpenAI contract](contracts/integrations.md#openai).
+- [X] T023 [US6] The original release implemented the OpenAI Responses adapter with validated backend settings, strict schemas, independent validation, deadlines, request and response budgets, admission and sanitized telemetry.
 - [X] T024 [US6] Add consent and provenance persistence in `backend/prisma/schema.prisma` and forward SQL under `backend/prisma/migrations/`. Implement `PrivateAiConsent.ownerId`, `PrivateAiConsent.projectId`, `PrivateAiConsent.repositoryId`, `PrivateAiConsent.provider`, `PrivateAiConsent.purpose`, `PrivateAiConsent.revision`, `PrivateAiConsent.disclosureVersion`, `PrivateAiConsent.grantedAt` and `PrivateAiConsent.revokedAt` per [GitHub context and consent in data-model.md](data-model.md#github-context-and-consent). Implement `DevelopmentSession.generatedFields` and its per-field lineage/acceptance metadata per [projects and sessions in data-model.md](data-model.md#projects-and-sessions). Wire explicit grants, revocation, minimized evidence dispatch, scoped receipts and atomic manual acceptance in `backend/src/domain/ai.ts`, `backend/src/domain/repositories.ts` and `backend/src/integrations/controllers.ts`.
 - [X] T025 [US6] Integrate the Studio previews and owner acceptance in `frontend/src/features/sessions/SessionEditor.tsx`, `frontend/src/features/sessions/SessionFormPage.tsx`, and `frontend/src/features/sessions/api.ts`. Handle notes-only mode, consent, per-field regeneration, abort, stale preview discard and manual fallback. Verify explicit application and preserved duration/status with fixture providers in `frontend/e2e/session-studio.spec.ts`.
 
@@ -87,10 +91,10 @@ Each task has a sequential ID and repository-relative paths. Story tasks carry a
 ## Phase 11 — Cross-cutting verification and release handoff
 
 - [X] T031 [P] Exercise the full PostgreSQL upgrade, checksum and recovery rehearsal defined in `specs/003-development-journey-release/quickstart.md` and supported by `backend/test/postgres.test.ts`. Use fresh and disposable upgraded databases, verify preserved data and attachment hashes, repeat deploy, and rehearse backup restore in isolation. Record timing and recovery evidence.
-- [ ] T032 [P] Run backend and frontend checks and hosted CI from `.github/workflows/backend-ci.yml` and `.github/workflows/frontend-ci.yml`. Use the [release verification guide](quickstart.md) for security regressions, both themes, approved visual references, and controlled GitHub/OpenAI staging checks with synthetic inputs. Confirm trusted proxy and HTTPS behavior. Verify authorization against captured provider payloads and check diagnostic logs for sensitive data.
+- [ ] T032 [P] Run backend and frontend checks and hosted CI from `.github/workflows/backend-ci.yml` and `.github/workflows/frontend-ci.yml`. Use the [release verification guide](quickstart.md) for security regressions, both themes, approved visual references, and controlled GitHub staging checks with synthetic inputs. Confirm trusted proxy and HTTPS behavior. Use the [Phase 05 Mock AI verification guide](quickstart.md#phase-05--mock-ai-verification) for the revised AI acceptance checks.
 - [X] T033 Update `README.md`, `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, and `docs/ROADMAP.md` with verified behavior and release evidence. Record actual outcomes for SC-001–SC-008, CI results, provider and migration rehearsals, and any remaining risks for human release review.
 
-The full connected browser suite and the separate migrated-history check passed after final design alignment. Hosted CI evidence is tracked on the release pull request. T032 remains open for the controlled private GitHub, OpenAI, and HTTPS/proxy staging checks. [Engineering report](../../docs/ROADMAP.md#development-journey-release-verification)
+Local suites, loopback HTTPS and anonymous public GitHub reads passed. T032 remains open for both hosted workflows on the final release SHA, scoped private GitHub reads and explicit branch creation, production-equivalent HTTPS and trusted-proxy staging, and disposition of historical GitHub evidence with uncertain visibility. The revised Phase 05 supersedes real-provider verification for this release. [Release evidence and open gates](../../docs/ROADMAP.md#v100-release-preparation)
 
 ## Dependencies and execution order
 
@@ -135,6 +139,96 @@ The first usable checkpoint is manual session capture on the compatibility found
 - [X] T037 Clear the previous branch's commit scope, recover commit discovery after a provider error, and expose saved and reusable evidence per FR-008–FR-010 and SC-004 (partial).
 - [X] T038 Put recorded work and source links on Journey stations and saved Evolution stages, preserve exploration when refreshing unchanged history, and render the chronological fallback in Project Evolution per FR-017–FR-020 and SC-006–SC-007 (partial).
 - [X] T039 Keep mobile navigation focus inside the open drawer and restore it on dismissal. Verify the command palette, contextual navigation, and direct New Session access at 320 CSS pixels per FR-021 and SC-007 (partial).
-- [X] T040 Compare the browser experience with the approved references using matched before and after fixtures. Record automated tests, screenshots, and actual provider verification in the release evidence per SC-001–SC-008, with controlled staging tracked by T032 (partial).
+- [X] T040 Compare the browser experience with the approved references using matched before and after fixtures. Record automated tests, screenshots, live public GitHub verification, and simulated AI verification per SC-001–SC-008, with controlled staging tracked by T032 (partial).
 
-[Phase 05 verification and open staging work](../../docs/ROADMAP.md#phase-05-product-refinement)
+[Product refinement verification and open staging work](../../docs/ROADMAP.md#phase-05-product-refinement)
+
+## Phase 05 — Comprehensive Mock AI experience and repository cleanup
+
+The product owner approved the revised scope and authorized implementation on 2026-12-02 for `003-development-journey-release`. [Revised specification](spec.md#phase-05--comprehensive-mock-ai-experience-and-repository-cleanup) · [Approved plan](plan.md#phase-05--mock-ai-implementation-plan) · [Verification guide](quickstart.md#phase-05--mock-ai-verification)
+
+The Ollama checklist T041–T061 is superseded. The roadmap retains the earlier browser and compatibility evidence. [Historical verification](../../docs/ROADMAP.md#historical-phase-05-ollama-verification)
+
+### Foundation
+
+- [X] T062 Audit the release checkout, capture the pre-change browser baseline and remove local provider artifacts per `quickstart.md`.
+- [X] T063 Replace transport configuration and registration in `backend/src/config.ts` and `backend/src/app.ts`. Preserve historical consent and add the forward provider constraint per [PrivateAiConsent.provider](data-model.md#phase-05--mock-ai-data-and-compatibility).
+
+### Studio documentation
+
+- [X] T064 [US1] Exercise bounded proposals, deterministic variants, offline evidence and private grant isolation in `backend/test/ai.test.ts` and `backend/test/postgres.test.ts`.
+- [X] T065 [US1] Implement offline evidence and signed preview and approval in `backend/src/domain/ai.ts` and `backend/src/integrations/github-context.ts`. Preserve [DevelopmentSession.workFocus and generatedFields](data-model.md#phase-05--mock-ai-data-and-compatibility).
+- [X] T066 [US1] Wire the current editor, field selector, preview and consent controls in `frontend/src/features/sessions/` and exercise apply, undo, draft, finalization and reopen in `frontend/e2e/session-studio.spec.ts`.
+
+### Project Evolution
+
+- [X] T067 [US2] Validate exact finalized coverage, chronology, private authorization, stale state and refresh in `backend/test/postgres.test.ts` and `frontend/e2e/journey.spec.ts`.
+- [X] T068 [US2] Generate and render source-backed stages through `backend/src/domain/evolution.ts` and `frontend/src/features/journey/EvolutionPage.tsx`. Preserve [ProjectEvolution.stages, sourceSessionIds, revision and sourceFingerprint](data-model.md#phase-05--mock-ai-data-and-compatibility).
+
+### Developer growth insights
+
+- [X] T069 [US3] Add authenticated, transient insight previews in `backend/src/domain/ai-insights.ts` and bind the existing slots in `frontend/src/features/overview/OverviewPage.tsx` and `frontend/src/features/projects/ProjectPage.tsx`. Exercise two scopes and empty history with real records.
+
+### Demonstration and release verification
+
+- [X] T070 [US4] Run both npm verification suites, PostgreSQL migration checks and connected Playwright flows. Compare matched desktop and narrow captures in both themes using `quickstart.md`.
+- [X] T071 Synchronize `README.md`, `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/ROADMAP.md` and the Phase 05 contracts with the delivered behavior and verification.
+
+T063 establishes the common runtime for Studio, Evolution and insights. The three stories share it and can be verified independently. Studio is the first demonstration checkpoint. Final browser and visual acceptance follows all three stories.
+
+## MVP finalization
+
+The product owner approved the revised scope and implementation on 2026-12-02. Continue on `003-development-journey-release`. [Specification](spec.md#mvp-finalization-and-product-simplification) · [Plan](plan.md#mvp-finalization-implementation-plan) · [Verification](quickstart.md#mvp-finalization-verification)
+
+### Setup and baseline
+
+- [X] T072 Inspect the dirty release checkout and read-only historical inventory. Capture Daily, Weekly, and Evolution before implementation in `build/mvp-finalization/before/`, with metadata and isolated source fixtures.
+
+### US1 · Create and review a development session
+
+Independent test · Generate, regenerate, review and edit notes with and without GitHub context. Reopen the session with its metadata and duration intact.
+
+- [X] T073 [P] [US1] Add Studio and fixture assertions for metadata disclosure and simulated learning and challenges in `frontend/e2e/session-studio.spec.ts` and verify current local provider evidence in `backend/test/ai.test.ts`.
+- [X] T074 [P] [US1] Update `frontend/src/features/sessions/SessionEditor.tsx` and `SessionStudio.tsx` to open metadata and label simulated proposals. Preserve `DevelopmentSession.workFocus` and `DevelopmentSession.generatedFields` as described in [data-model.md](data-model.md#phase-05--mock-ai-data-and-compatibility).
+
+### US2 · Read activity on Overview
+
+Independent test · Verify all five levels across project filters, explicit periods, and a fresh Year view, using a draft to check exclusion.
+
+- [X] T075 [P] [US2] Extend `frontend/e2e/workspace.spec.ts` for the default, explicit scopes, level mapping, and keyboard drilldown.
+- [X] T076 [US2] Implement the Year default and count-based palette mapping in `frontend/src/features/overview/data.ts`, `OverviewPage.tsx`, and `overview.css`.
+
+### US3 · Explore the unified Journey
+
+Independent test · Exercise all four activity types in all three modes, open source sessions, and navigate a 36-station or larger history on desktop and narrow screens.
+
+- [X] T077 [US3] Extend `backend/test/postgres.test.ts`, `frontend/e2e/journey.spec.ts`, and `frontend/src/features/journey/layout.test.ts` for activity selection, stale or unavailable sources, stable pagination, and scalable layout.
+- [X] T078 [US3] Add the activity scope to `backend/src/domain/journey.ts` and `controllers.ts` and project active stage evidence through `backend/src/domain/evolution.ts`. Implement [DevelopmentSession.learningNotes, DevelopmentSession.challengesNotes, and DevelopmentSession.difficulties](data-model.md#mvp-finalization-data-and-compatibility) evidence rules, and preserve [ProjectEvolution.stages, ProjectEvolution.revision, ProjectEvolution.sourceFingerprint, and ProjectEvolution.sourceSessionIds](data-model.md#project-evolution).
+- [X] T079 [US3] Wire scope, filtering, partial history, and source links in `frontend/src/features/journey/api.ts`, `JourneyPage.tsx`, `CalendarJourney.tsx`, `EvolutionPage.tsx`, and `JourneyInspector.tsx`.
+- [X] T080 [US3] Align the dynamic route and stations with the approved design using `frontend/src/features/journey/layout.ts`, `JourneyCanvas.tsx`, and `journey.css`. Capture and compare all three modes in `build/mvp-finalization/after/`.
+
+### US4 · Keep historical information available
+
+Independent test · Upgrade a historical fixture, compare all original content and associations, inspect retained session and project evidence, and export unlinked content.
+
+- [X] T081 [US4] Extend `backend/test/postgres.test.ts` and `frontend/e2e/workspace.spec.ts` for original records, safe copies, protected reads, export, and retired workflows.
+- [X] T082 [US4] Add forward consolidation under `backend/prisma/migrations/` and wire authenticated archive reads in `backend/src/domain/growth.ts`. Keep [DevelopmentSession.learningNotes, DevelopmentSession.challengesNotes, DevelopmentSession.difficulties, and DevelopmentSession.revision](data-model.md#mvp-finalization-data-and-compatibility) and the original legacy constraints and relations.
+- [X] T083 [US4] Remove standalone authoring and resolution dependencies from `backend/src/domain/growth.ts`, `analytics.ts`, and `views.ts`. Retire UI workflows in `frontend/src/main.tsx`, `features/growth/`, and dependent session, project, search, timeline, and reporting surfaces. Keep contextual archived history and the existing Settings export.
+
+### Release verification
+
+- [X] T084 Perform fresh and upgraded isolated database rehearsals, run the backend and frontend checks from `README.md`, and verify the connected workflow and screenshots in `build/mvp-finalization/` against the approved acceptance criteria.
+- [X] T085 Update `README.md`, `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, and `docs/ROADMAP.md` with the implemented behavior and verification evidence. Record any remaining staging and visual acceptance items.
+
+T072 supports all tracks. Studio and initial Overview work can run in parallel. Journey filtering precedes the final visual comparison. Legacy retirement and Journey changes share backend integration fixtures, and Overview verification and retirement share workspace browser fixtures. Update each shared test file in sequence. Final checks follow all four stories.
+
+## Phase 06 — Knowledge Hub
+
+Scope and sequencing follow the [approved plan](plan.md#phase-06--knowledge-hub-implementation-plan).
+
+- [X] T086 [P] [US1] Cover eligibility, owner access, exact totals, combined criteria, stable paging and source changes in `backend/test/postgres.test.ts`.
+- [X] T087 [P] [US3] Exercise the default library, topic selection, responsive grid, keyboard drawer and source navigation in `frontend/e2e/knowledge.spec.ts`. Update the navigation expectation in `frontend/e2e/workspace.spec.ts`.
+- [X] T088 [US1] Implement the protected collection in `backend/src/domain/knowledge.ts` and `controllers.ts` using the approved [DevelopmentSession learning, challenge and tag projection](data-model.md#phase-06-derived-entries).
+- [X] T089 [US2] Integrate the fifth link and protected route in `frontend/src/app/Workspace.tsx` and `frontend/src/main.tsx`. Implement the searchable library, filters, metrics, responsive grid and paging in `frontend/src/features/knowledge/`.
+- [X] T090 [US3] Add the accessible detail drawer, complete saved content, focus restoration and source-session navigation in `frontend/src/features/knowledge/`.
+- [X] T091 Run the [Phase 06 verification](quickstart.md#phase-06-knowledge-hub-verification), inspect the three browser states, synchronize `docs/API.md`, `docs/ARCHITECTURE.md` and `docs/ROADMAP.md`, and report results for human acceptance. [Results and regression-suite gap](../../docs/ROADMAP.md#phase-06--knowledge-hub-verification)

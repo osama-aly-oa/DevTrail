@@ -4,6 +4,12 @@
 
 **Input** · [Approved feature specification](spec.md) and [quality checklist](checklists/requirements.md)
 
+**Phase 05** · [Mock AI implementation plan](#phase-05--mock-ai-implementation-plan) · Approved on 2026-12-02
+
+**MVP finalization** · [MVP implementation plan](#mvp-finalization-implementation-plan) · Approved on 2026-12-02
+
+The release plan below records the earlier delivery baseline. The revised Phase 05 plan supersedes its real AI transport, credentials, and AI staging requirements.
+
 ## Summary
 
 Extend the existing two-package layered monolith so the owner can document a session with or without GitHub and AI, then review finalized activity in Overview and Journey. Keep legacy evidence accessible. Use deterministic PostgreSQL-backed activity views for Daily and Weekly and an explicit, persisted AI grouping for Project Evolution. Deliver through the existing protected REST API and frontend shell. [Requirements](../../docs/REQUIREMENTS.md) · [Architecture](../../docs/ARCHITECTURE.md) · [Database](../../docs/DATABASE.md) · [API](../../docs/API.md) · [Roadmap](../../docs/ROADMAP.md) · [Repository verification](../../README.md#verification)
@@ -13,7 +19,7 @@ Extend the existing two-package layered monolith so the owner can document a ses
 | Area | Verified baseline and approved direction |
 | --- | --- |
 | Runtime and structure | Node.js 26.13.1 and npm 10.8.3 per repository instructions, Express 5 and TypeScript 5.9, layered backend, React 19.3.1/TypeScript and Vite frontend. Continue deploying the two packages together on one HTTPS origin. |
-| Dependencies | Keep Prisma, Zod, React Router, Redux Toolkit, Axios, Tailwind CSS and existing UI helpers. Add React Flow through `@xyflow/react`, with `13.0.3` selected for implementation verification. Use native fetch for GitHub and OpenAI. [Research](research.md) |
+| Dependencies | Keep Prisma, Zod, React Router, Redux Toolkit, Axios, Tailwind CSS and existing UI helpers. Add React Flow through `@xyflow/react`, with `13.0.3` selected for implementation verification. Use the existing GitHub transport. [Research](research.md) |
 | Storage | PostgreSQL 18 with UTF-8 and ICU, Prisma 7, existing DATE and identity conventions, PostgreSQL-backed owner login, forward-only migrations. Use Europe/Istanbul dates and Monday-start weeks. |
 | Testing | Vitest, Supertest, PostgreSQL 18 integration suite, Playwright Chromium, and existing backend and frontend GitHub Actions. Automated integration coverage uses controlled providers. |
 | Operational scope | One authenticated owner, optional external integrations, synchronous explicitly initiated generation, no service or worker additions. Raw private repository payloads must stay out of logs and persistent caches. |
@@ -58,7 +64,7 @@ backend/
 │   ├── app.ts                 composition and existing /api/v1 mount
 │   ├── auth/, middleware/     owner session, HTTPS, CSRF, request and error policy
 │   ├── domain/                canonical project/session writes, analytics, journey and evolution
-│   └── integrations/          GitHub and OpenAI provider boundaries
+│   └── integrations/          GitHub provider boundaries
 └── test/                      unit, Supertest and PostgreSQL fixtures
 frontend/
 ├── src/
@@ -100,7 +106,7 @@ For Overview, query period activity and historical project dates in a consistent
 
 Daily/Weekly use scoped finalized rows with stable ordering and paged station groups. Weekly boundaries start on Monday. Session changes update the views from canonical queries and UI invalidation. Apply the same deterministic time and omission rules in the Station Inspector.
 
-Evolution starts with a chronological fallback when no valid result exists, history is insufficient or AI is unavailable. The proposed initial eligibility threshold is three finalized sessions across at least two Istanbul days, each with admissible work summary or relevant notes, within the safe input budget. Group all eligible history into evidence-referenced stages, or keep fallback if safe coverage and meaningful grouping cannot be achieved. Use an explicit Generate or Refresh action. A failed refresh preserves the last successful result. A changed or moved source marks it outdated, and original IDs remain traceable even after deletion. Treat measured time, dates and session IDs as server-authored metadata. Refresh is a compare-and-replace operation on the result, and source sessions remain intact. [Fingerprint and transactions](data-model.md#project-evolution) · [AI rules](contracts/integrations.md#openai)
+Evolution starts with a chronological fallback when no valid result exists, history is insufficient or AI is unavailable. The proposed initial eligibility threshold is three finalized sessions across at least two Istanbul days, each with admissible work summary or relevant notes, within the safe input budget. Group all eligible history into evidence-referenced stages, or keep fallback if safe coverage and meaningful grouping cannot be achieved. Use an explicit Generate or Refresh action. A failed refresh preserves the last successful result. A changed or moved source marks it outdated, and original IDs remain traceable even after deletion. Treat measured time, dates and session IDs as server-authored metadata. Refresh is a compare-and-replace operation on the result, and source sessions remain intact. [Fingerprint and transactions](data-model.md#project-evolution) · [Proposed Phase 05 rules](contracts/mock-ai.md#project-evolution)
 
 ## Frontend and Journey
 
@@ -116,7 +122,7 @@ Evolution starts with a chronological fallback when no valid result exists, hist
 
 Keep backend configuration out of the browser. Use the existing protected origin, session, HTTPS and trust-proxy setup. Add restricted optional provider secrets and configuration. Validate scope, refs, provider host and IDs at boundaries. All GitHub mutation follows an explicit owner action and targeted fine-grained write credentials. Send private repository content only after an applicable explicit consent and trust/evidence gate. Treat notes, returned Markdown, repository text, and provider output as untrusted. Keep prompts, notes, raw diffs, credentials and sensitive provider details out of diagnostics. Use bounded timeouts, request sizes, retries and concurrent generation. Use a stable correlation ID, sanitized category, provider status, latency and aggregate usage for operations.
 
-Deployment keeps same-origin HTTPS and explicit trusted proxy IPs. The initial release assumes one backend process for the in-process AI admission and request replay limits. Use reverse-proxy deadlines slightly above foreground generation deadlines, PostgreSQL backup verification, safe startup with providers disabled, backend-only secret rotation, and release smoke checks specific to the configured GitHub permissions and OpenAI account. [Provider contract](contracts/integrations.md) · [Release and validation guide](quickstart.md)
+Deployment keeps same-origin HTTPS, explicit trusted proxy IPs, and verified PostgreSQL backups. Keep GitHub credentials on the backend and check the configured permissions in staging. The revised Phase 05 section covers the planned changes to AI operations. [Provider contract](contracts/integrations.md) · [Release and validation guide](quickstart.md)
 
 ## Delivery Sequence and Requirement Coverage
 
@@ -143,3 +149,101 @@ Deployment keeps same-origin HTTPS and explicit trusted proxy IPs. The initial r
 ## Complexity Tracking
 
 No constitutional exception is required by this design. The required provider and React Flow integrations have concrete feature coverage. Each material schema, security boundary and public contract change above is presented for human review.
+
+## Phase 05 — Mock AI implementation plan
+
+**Branch** · `003-development-journey-release` · **Date** · 2026-12-02 · **Status** · Implementation authorized by the product owner
+
+### Summary
+
+Use the existing Express and PostgreSQL application to generate contextual, explicitly simulated documentation and development insights. Carry forward the approved UI, existing proposal and approval controls, workspace records, and independent GitHub workflows. The revised brief approved this product direction. This plan proposes the implementation choices for review. [Phase 05 specification](spec.md#phase-05--comprehensive-mock-ai-experience-and-repository-cleanup) · [Requirements](../../docs/REQUIREMENTS.md) · [Architecture](../../docs/ARCHITECTURE.md) · [Database](../../docs/DATABASE.md) · [API](../../docs/API.md) · [Roadmap](../../docs/ROADMAP.md)
+
+### Technical context and design
+
+| Area | Planned change |
+| --- | --- |
+| Mock provider | Add a small backend provider with typed inputs for proposals, Evolution, and insights. Domain services own evidence collection, factual metrics, and writes. The provider chooses from bounded, context-specific phrasings and recommendations. Inject a chooser for repeatable tests. Preserve dates, identifiers, statuses, and counts across variants. Retire transport-specific deadlines and admission policy while preserving duplicate, cancellation, and stale-write handling. |
+| Session Studio | Extend proposal generation to accept bounded in-progress text and notes. Read the selected project's metadata, relevant finalized context, and eligible GitHub evidence. Use same-project persisted metadata or short-lived, server-attested commit summaries returned by independent discovery. Older selection tokens can use corroborated local evidence. Verify binding, identity, and consent locally. Use current work evidence for title and summary claims. Present unsupported personal observations as suggestions using the existing inference label. Add work focus to the existing selector and preview with explicit apply, undo, and persistence. The approved editor has no dedicated input for editing that field. |
+| Project Evolution | Derive contiguous stages from a chronological snapshot of finalized sessions. Reuse eligibility, source fingerprints, revision checks, saved results, and the fallback. Derive stage dates, durations, accomplishments, and learning from the source records. Vary wording on refresh where applicable. |
+| Project and workspace insights | Add a protected `GET /ai/insights` preview with optional project and period scope, finalized-session and Istanbul calendar rules, and no persistence effects. Use project metadata, recent work, learning, challenges, and records behind existing measures. Bind compact observation and recommendation text to the existing Project Insights and Overview Insights content slots. Preserve saved insights and links. The current interface has no standalone Assistant or Insights regeneration control. |
+| Privacy and historical data | Keep private evidence use behind the existing project, repository, and purpose controls. Add a fresh `mock` disclosure and a forward-only provider constraint that retains prior consent rows and provenance. Keep the locally applied Ollama migration intact as history. Preserve accepted sessions, GitHub context, and Evolution stages. |
+| Frontend and cleanup | Keep current CSS, layout, navigation, and visual components. Update bindings, option data, and status copy as needed. Retire legacy provider code, configuration, tests, and active instructions. Verify dependency manifests and lockfiles before changing them. Identify workspace-local provider artifacts separately from PostgreSQL data, browser evidence, and shared software before removal. Keep work on the existing release branch and preserve uncommitted UI work. |
+
+### Constitution check
+
+| Principle | Check after design |
+| --- | --- |
+| I. Meaningful simplicity and product quality | Reuse the existing controls, typed receipts, projections, analytics rules, and stage rendering. Add one provider boundary for future replacement and use the existing stack. |
+| II. Architecture | Preserve the layered monolith, existing routes, and database write flows. Request approval for the additive insight and work-focus contracts, attested discovery metadata, and private grant compatibility design. |
+| III. Security | Keep owner authentication, origin and CSRF controls, validation, and sanitized logging. Verify untrusted metadata, repository and project scope, grant revocation races, stale writes, and concurrent refreshes. Generation runs entirely within the application and its database. |
+| IV. Verification | Compare browser screenshots under equivalent conditions. Run the real provider against isolated PostgreSQL through authenticated browser workflows, verify GitHub independently, and run the backend and frontend checks and applicable CI coverage. |
+| V. Human ownership | The revised brief approves the product scope. The owner subsequently authorized implementing this plan and the linked design. |
+| VI. Documentation | Preserve relevant prior evidence as history and revise active instructions and contracts as work advances. Record what was verified and any remaining staging or design limitations. |
+
+### Planning artifacts and acceptance
+
+- [Research and decisions](research.md#phase-05--mock-ai-research)
+- [Evidence, consent, and persistence compatibility](data-model.md#phase-05--mock-ai-data-and-compatibility)
+- [Mock AI contract](contracts/mock-ai.md)
+- [Commands and live browser acceptance checks](quickstart.md#phase-05--mock-ai-verification)
+
+Review the contract and data changes alongside this plan. The final delivery will include the control inventory, fixture-backed output examples, screenshots and comparison results, migration and browser results, and the branch and artifact cleanup record.
+
+## MVP finalization implementation plan
+
+**Branch** · `003-development-journey-release` · **Date** · 2026-12-02 · **Status** · Implementation authorized by the product owner
+
+The product owner approved the [MVP specification and acceptance criteria](spec.md#mvp-finalization-and-product-simplification) on 2026-12-02. This increment carries forward the current working tree and the approved Phase 05 provider, consent, and Evolution behavior. Reuse the layered Express and React application, PostgreSQL migrations, protected routes, and React Flow. The change requires no runtime dependencies, infrastructure, or real AI. [Requirements](../../docs/REQUIREMENTS.md) · [Architecture](../../docs/ARCHITECTURE.md) · [Database](../../docs/DATABASE.md) · [API](../../docs/API.md) · [Roadmap](../../docs/ROADMAP.md)
+
+### Technical design
+
+| Area | Planned change |
+| --- | --- |
+| Retired workflows | Remove standalone reflection and challenge route families, Studio-adjacent entry points, project challenge management, knowledge verification, and exclusively dedicated code. Audit search, historical analytics, timeline, report generation, and export consumers. Show session-backed challenge evidence where the existing surface still needs it. Retain saved reports and independent functionality outside the approved retirement scope. |
+| Historical data | Keep the original tables and links as historical storage. Use one forward, transactional migration for safe one-to-one consolidation into empty session fields with explicit historical provenance. Preserve ambiguous, oversized, multi-linked, and unlinked content in full. Use one paginated authenticated read for existing session and project detail and Settings export. Preserve project deletion protection. [Data rules](data-model.md#mvp-finalization-data-and-compatibility) |
+| Studio and Mock AI | Open the metadata disclosure on create and edit. Keep the existing field styling, generated field receipts and lineage, project and repository scopes, and manual editing. Verify all current provider surfaces and tighten any uncovered Studio behavior within the existing component and provider. Label proposed learning and challenges as simulated and reviewable while retaining their evidence labels. Reuse controlled phrasing and keep recorded facts stable. |
+| Overview | Centralize the existing 365-day Year default and apply it to unqualified Overview links, URL reads, and period updates. Preserve explicit `period=30` and other periods and valid date ranges, including project-tab links that intend a specific period. Cap the finalized count at level four, label all five legend levels, and size the long calendar within the existing card while keeping the existing focus and drilldown. |
+| Calendar Journey | Add an optional validated activity scope to list and station reads. Apply project and activity selection to the finalized query before grouping, counting, cursor navigation, and detail pagination. Reuse the predicate for card and inspector data. Keep bounded card excerpts and add evidence per source to the paginated inspector. Use distinct, theme-compatible indicators and preserve source links. |
+| Project Evolution | Use saved stage membership and the finalized sources already read for eligibility and freshness. Attach a current session evidence projection and use it to show relevant content and totals for the selected activity. Keep the original stored stage, revision, fingerprint, and source availability semantics. Retain explicit Generate and Refresh, chronological fallback, and the ability to reopen saved stages. |
+| Journey fidelity | Reuse React Flow for keyboard and pointer navigation, zoom, drag, and minimap. Derive repeated route and card geometry from stable chronological station indices, with separated marker and card anchors and continuous cubic curves. Make the minimap use the same geometry. Match the reference's local composition, station proportions, path layering, toolbar and inspector placement through Journey styles. Keep the shared shell, theme tokens, existing breakpoints, and real data paging. |
+
+### Constitution check after design
+
+| Principle | Design check |
+| --- | --- |
+| I. Product quality | The existing session, Journey, Overview, and insights components carry forward. Legacy management retirement leaves saved evidence accessible. The visual work is confined to approved corrections, with Journey V2 as the authoritative local reference. |
+| II. Architecture | The stack and deployment stay in place. The material public contract changes for review are removal of reflection and challenge CRUD, changes to their dependent projections, an owner-only archive read, and the additive Journey scope and evidence fields. [Contract](contracts/rest-api.md#mvp-finalization-contract) |
+| III. Security | Preserve owner authentication, request origin and CSRF enforcement, input validation, project deletion safeguards, private consent, and bounded queries. Historical reads are owner-only. Filter changes cannot trigger generation, acquire new GitHub data, or include drafts in finalized analytics. |
+| IV. Verification | Add targeted checks for each MVP outcome, rehearse the forward upgrade and verify legacy content and migration checksums, and run existing package commands. Compare equivalent Chromium captures with the local reference in both themes, with all three modes and realistic station counts. [Verification guide](quickstart.md#mvp-finalization-verification) |
+| V. Human approval | The product owner explicitly approved the specification, then the plan and its linked data-preservation and API decisions, on 2026-12-02. |
+| VI. Documentation | Preserve prior decisions and release evidence. Publish the new active behavior and actual verification status in the existing requirements, architecture, database, API, roadmap, and run instructions during delivery. |
+
+### Delivery order and acceptance
+
+1. Capture the dirty checkout's Journey on isolated synthetic data before changing Journey source. Retain the seed, viewport, theme, and state metadata for the comparison.
+2. Rehearse historical consolidation and deploy the read-only compatibility path alongside workflow retirement. Update search, export, and other dependent consumers with their scoped replacements.
+3. Complete Studio and Overview corrections against the approved layouts. Verify the existing Mock AI features against real local application data and GitHub independently.
+4. Deliver the unified activity scope for calendar and Evolution modes, followed by the reference-aligned shared layout and the three-mode capture comparison.
+5. Run the approved verification matrix, update the existing source-of-truth documents, and report observable results, screenshot evidence, significant visual gaps, and staging or acceptance items.
+
+[Research](research.md#mvp-finalization-research) · [Data model](data-model.md#mvp-finalization-data-and-compatibility) · [REST and UI behavior](contracts/rest-api.md#mvp-finalization-contract) · [Verification](quickstart.md#mvp-finalization-verification)
+
+## Phase 06 — Knowledge Hub implementation plan
+
+**Status** · The owner approved this technical plan, including the collection API and treatment of historical Difficulties, on December 3, 2026 and authorized implementation. [Specification](spec.md#phase-06--knowledge-hub) · [Findings](research.md#phase-06-findings) · [Derived entries](data-model.md#phase-06-derived-entries) · [Read API](contracts/rest-api.md#phase-06-knowledge-hub-read) · [Verification](quickstart.md#phase-06-knowledge-hub-verification)
+
+### Backend and data
+
+Add one owner-authenticated collection read in the Express domain router and a focused query module. Project the two saved Studio fields into at most two entries per finalized session in PostgreSQL. Exclude whitespace-only values before any totals or pagination. Use parameterized Prisma SQL with the existing schema qualification pattern. Push project and date constraints into scoped reads. Use a consistent read snapshot for library metrics, topic counts and the result page. Sort by session date, creation timestamp and numeric session ID in the requested direction, then kind in a fixed order to stabilize same-session ties.
+
+Return full content for only the bounded page, so selecting a card opens immediately without an additional detail endpoint. Query current records on every read. Return only the fields in the read contract. Existing owner authentication, transport and cache controls apply. Existing validation covers IDs, calendar dates, bounds and pagination. The current database schema and dependencies suffice.
+
+### Frontend and design
+
+Add a protected `/knowledge` route and fifth navigation item after Journey. Use the existing shell and theme tokens. Place the three metrics by the heading, followed by grouped search and type, project, date, topic and sort controls, the topic explorer and a regular responsive grid. Use visibly distinct type labels, truncated previews, aligned footers and links to `/sessions/:sessionId`. Limit styling to this page. The export's decorative header actions and example content fall outside scope.
+
+Keep applied criteria and pagination in URL parameters. Reset the offset on criteria changes and support return to the first page when deletion empties a later one. Use shared resource, retry, date, project-option and pagination utilities. Revalidate on entry and window refocus. Key the open drawer by source ID and kind, refresh it from the current result, and dismiss it when that entry disappears. Reuse the native dialog approach, safe Markdown renderer and existing focus conventions. Ensure the drawer fits the viewport, scrolls and restores focus.
+
+### Constitution check
+
+The scoped API is the sole proposed public contract addition. The existing layered monolith, single-owner boundary and session lifecycle remain authoritative. Request validation and owner-only field selection cover the new read surface. The linked verification guide covers integration, production builds and the three browser states. No new persistence, migration, provider, dependency or unrelated screen work is required. Under principle V, explicit approval of this plan and its linked contract precedes task generation and implementation.

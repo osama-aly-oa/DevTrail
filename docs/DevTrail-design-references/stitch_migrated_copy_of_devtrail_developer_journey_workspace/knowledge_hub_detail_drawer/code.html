@@ -1,0 +1,362 @@
+<!DOCTYPE html><html class="dark" lang="en"><head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1.0" name="viewport">
+  <meta content="web_dashboard" name="shell-type">
+  <title>Knowledge Hub — Detail Drawer — DevTrail</title>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    @layer base {
+      html, body { margin: 0; padding: 0; }
+      body { overscroll-behavior: none; }
+      main > :first-child { margin-top: 0 !important; }
+      main > :last-child { margin-bottom: 0 !important; }
+    }
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f131d; }
+    ::-webkit-scrollbar-thumb { background: #313540; border-radius: 9999px; }
+  </style>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "surface-container-lowest": "#0a0e18",
+            "surface-container-low": "#171b26",
+            "surface": "#0f131d",
+            "surface-container": "#1c1f2a",
+            "surface-container-high": "#262a35",
+            "surface-container-highest": "#313540",
+            "surface-variant": "#313540",
+            "background": "#0f131d",
+            "on-background": "#dfe2f1",
+            "on-surface": "#dfe2f1",
+            "on-surface-variant": "#ccc3d8",
+            "outline": "#958da1",
+            "outline-variant": "#4a4455",
+            "primary": "#d2bbff",
+            "primary-fixed-dim": "#d2bbff",
+            "primary-container": "#7c3aed",
+            "inverse-primary": "#732ee4",
+            "on-primary": "#3f008e",
+            "on-primary-container": "#ede0ff",
+            "secondary": "#4cd7f6",
+            "secondary-container": "#03b5d3",
+            "on-secondary": "#003640",
+            "tertiary": "#4edea3",
+            "tertiary-container": "#007650",
+            "on-tertiary-container": "#76ffc2",
+            "error": "#ffb4ab"
+          },
+          borderRadius: {
+            DEFAULT: "0.25rem",
+            lg: "0.5rem",
+            xl: "0.75rem",
+            full: "9999px"
+          },
+          spacing: {
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2.5rem",
+            "gutter": "1.5rem",
+            "gutter-lg": "2rem",
+            "margin": "2rem",
+            "margin-lg": "3rem"
+          },
+          fontFamily: {
+            "display": ["Inter", "sans-serif"],
+            "headline-lg": ["Inter", "sans-serif"],
+            "headline-md": ["Inter", "sans-serif"],
+            "headline-sm": ["Inter", "sans-serif"],
+            "body-lg": ["Inter", "sans-serif"],
+            "body-md": ["Inter", "sans-serif"],
+            "body-sm": ["Inter", "sans-serif"],
+            "label-md": ["JetBrains Mono", "monospace"],
+            "label-sm": ["JetBrains Mono", "monospace"],
+            "code-md": ["JetBrains Mono", "monospace"],
+            "code-sm": ["JetBrains Mono", "monospace"]
+          },
+          fontSize: {
+            "headline-lg": ["2rem", { lineHeight: "2.5rem", letterSpacing: "-0.02em", fontWeight: "600" }],
+            "headline-md": ["1.5rem", { lineHeight: "2rem", letterSpacing: "-0.02em", fontWeight: "600" }],
+            "headline-sm": ["1.125rem", { lineHeight: "1.625rem", letterSpacing: "-0.015em", fontWeight: "600" }],
+            "body-md": ["0.9375rem", { lineHeight: "1.5rem", letterSpacing: "-0.005em", fontWeight: "400" }],
+            "body-sm": ["0.8125rem", { lineHeight: "1.35rem", letterSpacing: "0em", fontWeight: "400" }],
+            "label-md": ["0.8125rem", { lineHeight: "1rem", letterSpacing: "0.01em", fontWeight: "500" }],
+            "label-sm": ["0.6875rem", { lineHeight: "0.875rem", letterSpacing: "0.05em", fontWeight: "600" }],
+            "code-md": ["0.875rem", { lineHeight: "1.5rem", letterSpacing: "-0.01em", fontWeight: "400" }],
+            "code-sm": ["0.75rem", { lineHeight: "1.25rem", letterSpacing: "0em", fontWeight: "400" }]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-surface font-body-md text-on-surface min-h-[1024px] overflow-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <!-- Persistent Left Sidebar -->
+  <aside class="fixed left-0 top-0 min-h-[1024px] w-72 bg-surface-container-lowest z-30 flex flex-col justify-between p-space-md border-r border-outline-variant/30" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-space-md">
+      <div class="flex items-center gap-space-sm px-space-xs py-space-xs">
+        <div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary-container shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path d="M4 17l6-6-6-6M12 19h8" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </div>
+        <span class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight">DevTrail</span>
+      </div>
+
+      <nav class="flex flex-col gap-space-xs" aria-label="Primary Navigation">
+        <a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-body-md text-body-md" href="#">
+          <span class="material-symbols-outlined text-xl">dashboard</span>
+          <span>Overview</span>
+        </a>
+        <a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-body-md text-body-md" href="#">
+          <span class="material-symbols-outlined text-xl">folder_copy</span>
+          <span>Projects</span>
+        </a>
+        <a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-body-md text-body-md" href="#">
+          <span class="material-symbols-outlined text-xl">terminal</span>
+          <span>Sessions</span>
+        </a>
+        <a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-body-md text-body-md" href="#">
+          <span class="material-symbols-outlined text-xl">alt_route</span>
+          <span>Development Journey</span>
+        </a>
+        <a aria-current="page" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg bg-primary-container text-on-primary-container font-label-md text-label-md" href="#">
+          <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">menu_book</span>
+          <span>Knowledge Hub</span>
+        </a>
+      </nav>
+
+      <div class="pt-space-xs">
+        <button class="w-full flex items-center justify-between px-space-md py-space-sm bg-primary-container rounded-lg text-on-primary-container font-label-md text-label-md shadow-[0_8px_24px_-6px_rgba(124,58,237,0.4)]">
+          <span class="flex items-center gap-space-xs">
+            <span class="material-symbols-outlined text-lg">add</span>
+            <span>New Session</span>
+          </span>
+          <kbd class="px-space-xs py-0.5 bg-surface-container-lowest/50 rounded text-code-sm font-code-sm text-on-primary-container">⌘K</kbd>
+        </button>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-space-sm pt-space-md">
+      <div class="flex items-center justify-between px-space-sm py-space-xs rounded-lg bg-surface-container-low border border-outline-variant/20">
+        <div class="flex items-center gap-space-xs">
+          <span class="w-2 h-2 rounded-full bg-tertiary"></span>
+          <span class="font-code-sm text-code-sm text-on-surface-variant">Synced 4m ago</span>
+        </div>
+        <div class="flex items-center gap-space-xs">
+          <span class="material-symbols-outlined text-base text-on-surface-variant p-1">dark_mode</span>
+          <span class="material-symbols-outlined text-base text-on-surface-variant p-1">settings</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-space-sm p-space-sm rounded-lg bg-surface-container-low border border-outline-variant/20">
+        <div class="relative flex-shrink-0 w-8 h-8 rounded-full bg-primary-container/30 border border-primary/40 flex items-center justify-center text-primary font-label-md text-label-md">
+          AC
+          <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-tertiary ring-2 ring-surface-container-lowest"></span>
+        </div>
+        <div class="flex flex-col min-w-0 flex-1">
+          <span class="font-body-sm text-body-sm text-on-surface font-medium truncate">Alex Chen</span>
+          <span class="font-code-sm text-code-sm text-on-surface-variant truncate">@alexchen.dev</span>
+        </div>
+        <span class="material-symbols-outlined text-on-surface-variant text-base">unfold_more</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace (Background behind Drawer) -->
+  <div class="pl-72 min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <header class="fixed top-0 left-72 right-0 h-16 bg-surface/95 border-b border-outline-variant/30 z-20 flex items-center justify-between px-gutter">
+      <div class="flex items-center gap-space-md">
+        <div class="flex items-center gap-space-xs font-code-sm text-code-sm text-on-surface-variant">
+          <span>workspace</span>
+          <span>/</span>
+          <span class="text-primary font-medium">knowledge-hub</span>
+        </div>
+        <div class="flex items-center gap-space-xs px-space-sm py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-code-sm border border-outline-variant/30">
+          <span class="material-symbols-outlined text-xs text-tertiary">verified</span>
+          <span>finalized-sessions</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-space-md">
+        <div class="relative flex items-center">
+          <span class="material-symbols-outlined absolute left-2.5 text-outline text-base">search</span>
+          <input class="bg-surface-container-low text-on-surface placeholder:text-outline font-body-sm text-body-sm pl-8 pr-12 py-1.5 rounded-lg border border-outline-variant/30 w-64" placeholder="Quick jump... (Cmd+P)" type="text">
+          <kbd class="absolute right-2.5 font-code-sm text-code-sm text-on-surface-variant">⌘P</kbd>
+        </div>
+        <div class="w-8 h-8 rounded-full bg-primary-container/30 border border-primary/40 flex items-center justify-center text-primary font-label-md text-label-md">AC</div>
+      </div>
+    </header>
+
+    <main class="pt-16 flex-1 bg-surface">
+      <div class="max-w-[1320px] mx-auto px-gutter-lg py-space-lg flex flex-col gap-space-lg">
+        <section class="flex items-end justify-between gap-space-md pb-space-md border-b border-outline-variant/25">
+          <div class="flex flex-col gap-space-xs">
+            <h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Knowledge Hub</h1>
+            <p class="font-body-md text-body-md text-on-surface-variant">Your experience, turned into knowledge.</p>
+          </div>
+          <div class="flex items-center gap-space-sm">
+            <div class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg bg-surface-container-low border border-outline-variant/25">
+              <span class="font-body-sm text-body-sm text-on-surface-variant">Learning Notes</span>
+              <span class="font-code-md text-code-md font-semibold text-on-surface tabular-nums">48</span>
+            </div>
+            <div class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg bg-surface-container-low border border-outline-variant/25">
+              <span class="font-body-sm text-body-sm text-on-surface-variant">Technical Challenges</span>
+              <span class="font-code-md text-code-md font-semibold text-on-surface tabular-nums">16</span>
+            </div>
+            <div class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg bg-surface-container-low border border-outline-variant/25">
+              <span class="font-body-sm text-body-sm text-on-surface-variant">Topics</span>
+              <span class="font-code-md text-code-md font-semibold text-on-surface tabular-nums">12</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-2 min-[1360px]:grid-cols-3 gap-space-md items-stretch">
+          <article class="h-full flex flex-col justify-between p-space-md rounded-xl bg-surface-container-low border border-outline-variant/30">
+            <div class="flex flex-col gap-space-sm">
+              <span class="inline-flex w-fit items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container/20 text-primary font-label-sm text-label-sm">Learning Note</span>
+              <h2 class="font-headline-sm text-headline-sm text-on-surface">Understanding Database Transactions</h2>
+              <p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-3">Serializable isolation prevents phantom reads on multi-step billing mutations...</p>
+            </div>
+            <div class="pt-space-md mt-space-md border-t border-outline-variant/20 font-code-sm text-code-sm text-on-surface-variant">Pulse API · Oct 24, 2026</div>
+          </article>
+
+          <!-- Selected Active Card -->
+          <article class="h-full flex flex-col justify-between p-space-md rounded-xl bg-surface-container border-2 border-primary">
+            <div class="flex flex-col gap-space-sm">
+              <span class="inline-flex w-fit items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container/15 text-secondary font-label-sm text-label-sm">Challenge</span>
+              <h2 class="font-headline-sm text-headline-sm text-on-surface">Resolving Prisma Migration Checksum Mismatches</h2>
+              <p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-3">Editing an already-applied migration SQL file caused staging deployments to halt with P3006...</p>
+            </div>
+            <div class="pt-space-md mt-space-md border-t border-outline-variant/20 font-code-sm text-code-sm text-primary">Viewing in drawer</div>
+          </article>
+
+          <article class="h-full flex flex-col justify-between p-space-md rounded-xl bg-surface-container-low border border-outline-variant/30">
+            <div class="flex flex-col gap-space-sm">
+              <span class="inline-flex w-fit items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container/20 text-primary font-label-sm text-label-sm">Learning Note</span>
+              <h2 class="font-headline-sm text-headline-sm text-on-surface">Server-Side Session Authentication</h2>
+              <p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-3">Opaque HttpOnly session tokens backed by Redis allow instant revocation across devices...</p>
+            </div>
+            <div class="pt-space-md mt-space-md border-t border-outline-variant/20 font-code-sm text-code-sm text-on-surface-variant">AuthGate · Oct 18, 2026</div>
+          </article>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- F. Right-Side Knowledge Detail Drawer (Open State) -->
+  <div class="fixed inset-0 bg-surface-container-lowest/55 z-50 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="drawerHeading">
+    <aside class="w-full max-w-[560px] min-h-[1024px] bg-surface-container-low border-l border-outline-variant/40 p-space-lg flex flex-col justify-between overflow-y-auto shadow-2xl" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-space-lg">
+
+        <!-- Drawer Header -->
+        <div class="flex items-start justify-between gap-space-md pb-space-md border-b border-outline-variant/25">
+          <div class="flex flex-col gap-space-sm">
+            <div class="flex items-center gap-space-sm">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container/15 text-secondary font-label-sm text-label-sm">
+                <span class="material-symbols-outlined text-xs">bug_report</span>
+                <span>Challenge</span>
+              </span>
+              <span class="font-code-sm text-code-sm text-outline tabular-nums">Oct 21, 2026</span>
+            </div>
+            <h2 id="drawerHeading" class="font-headline-md text-headline-md text-on-surface text-balance leading-snug" data-design-text-token="headline-md">
+              Resolving Prisma Migration Checksum Mismatches
+            </h2>
+          </div>
+          <button aria-label="Close detail drawer" class="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors">
+            <span class="material-symbols-outlined text-xl">close</span>
+          </button>
+        </div>
+
+        <!-- Metadata Strip -->
+        <div class="grid grid-cols-2 gap-space-sm p-space-md rounded-xl bg-surface-container border border-outline-variant/25">
+          <div class="flex flex-col gap-0.5">
+            <span class="font-label-sm text-label-sm uppercase text-outline">Associated Project</span>
+            <span class="flex items-center gap-1.5 font-code-sm text-code-sm text-on-surface">
+              <span class="material-symbols-outlined text-sm text-primary">folder</span>
+              <span>Pulse API</span>
+            </span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <span class="font-label-sm text-label-sm uppercase text-outline">Original Session Date</span>
+            <span class="font-code-sm text-code-sm text-on-surface tabular-nums">October 21, 2026</span>
+          </div>
+        </div>
+
+        <!-- Full Knowledge Content -->
+        <div class="flex flex-col gap-space-md">
+          <div class="flex flex-col gap-space-xs">
+            <h3 class="font-label-sm text-label-sm uppercase text-outline tracking-wider">Context &amp; Symptom</h3>
+            <p class="font-body-md text-body-md text-on-surface leading-relaxed text-pretty" data-design-text-token="body-md">
+              During staging deployment of the billing webhook refactor, <code class="font-code-sm text-primary bg-surface-container px-1.5 py-0.5 rounded">prisma migrate deploy</code> aborted with error <code class="font-code-sm text-secondary bg-surface-container px-1.5 py-0.5 rounded">P3006</code>. An earlier migration file (<code class="font-code-sm text-on-surface bg-surface-container px-1.5 py-0.5 rounded">20261018_add_ledger_index</code>) had been formatted locally after already being applied to staging.
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-space-xs">
+            <h3 class="font-label-sm text-label-sm uppercase text-outline tracking-wider">Root Cause</h3>
+            <p class="font-body-md text-body-md text-on-surface-variant leading-relaxed text-pretty" data-design-text-token="body-md">
+              Prisma stores a SHA-256 checksum of every <code class="font-code-sm text-on-surface bg-surface-container px-1.5 py-0.5 rounded">migration.sql</code> file inside the <code class="font-code-sm text-on-surface bg-surface-container px-1.5 py-0.5 rounded">_prisma_migrations</code> table. Any whitespace or comment change alters the hash and causes drift checks to fail.
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-space-xs">
+            <h3 class="font-label-sm text-label-sm uppercase text-outline tracking-wider">Resolution</h3>
+            <p class="font-body-md text-body-md text-on-surface-variant leading-relaxed text-pretty" data-design-text-token="body-md">
+              Restored the original applied SQL file from Git history so the recorded checksum matched staging, then created a new forward-only migration for the index change. Added a CI guard that rejects modifications to previously merged migration directories.
+            </p>
+            <pre class="p-space-md rounded-lg bg-surface-container-lowest border border-outline-variant/30 font-code-sm text-code-sm text-on-surface overflow-x-auto"><code>git checkout main -- prisma/migrations/20261018_add_ledger_index
+npx prisma migrate dev --name add_ledger_partial_index</code></pre>
+          </div>
+        </div>
+
+        <!-- Relevant Tags -->
+        <div class="flex flex-col gap-space-xs">
+          <span class="font-label-sm text-label-sm uppercase text-outline tracking-wider">Topics</span>
+          <div class="flex flex-wrap gap-1.5">
+            <span class="px-2.5 py-1 rounded bg-surface-container text-on-surface-variant font-code-sm text-code-sm border border-outline-variant/25">PostgreSQL</span>
+            <span class="px-2.5 py-1 rounded bg-surface-container text-on-surface-variant font-code-sm text-code-sm border border-outline-variant/25">Backend Engineering</span>
+            <span class="px-2.5 py-1 rounded bg-surface-container text-on-surface-variant font-code-sm text-code-sm border border-outline-variant/25">Git &amp; GitHub</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Source Session Footer & Primary Action -->
+      <div class="pt-space-lg mt-space-lg border-t border-outline-variant/25 flex flex-col gap-space-md">
+        <div class="p-space-md rounded-xl bg-surface-container border border-outline-variant/25 flex flex-col gap-space-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-label-sm text-label-sm uppercase text-outline">Source Session</span>
+            <span class="inline-flex items-center gap-1 font-code-sm text-code-sm text-tertiary">
+              <span class="material-symbols-outlined text-xs">check_circle</span>
+              <span>Finalized</span>
+            </span>
+          </div>
+          <span class="font-body-sm text-body-sm text-on-surface font-medium">Session #139 · Staging Migration Drift &amp; CI Guardrails</span>
+          <span class="font-code-sm text-code-sm text-on-surface-variant">1h 45m · branch: fix/prisma-checksum-guard</span>
+        </div>
+
+        <a href="#" class="w-full flex items-center justify-center gap-space-xs px-space-md py-2.5 rounded-lg bg-primary-container hover:bg-inverse-primary text-on-primary-container font-label-md text-label-md transition-colors">
+          <span>View Source Session</span>
+          <span class="material-symbols-outlined text-base">arrow_outward</span>
+        </a>
+      </div>
+    </aside>
+  </div>
+
+
+</body></html>

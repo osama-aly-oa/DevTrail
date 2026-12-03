@@ -1,11 +1,9 @@
-<!DOCTYPE html>
-
-<html class="dark" lang="en"><head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<meta content="web_dashboard" name="shell-type"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;family=JetBrains+Mono:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<!DOCTYPE html><html class="dark" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<meta content="web_dashboard" name="shell-type">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;family=JetBrains+Mono:wght@100..900&amp;display=swap" rel="stylesheet">
 <style>
     @layer base {
       html, body { margin: 0; padding: 0; }
@@ -130,7 +128,7 @@
 <aside class="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col justify-between p-space-md shadow-[0_1px_8px_rgba(0,0,0,0.25)] transition-transform duration-300" id="leftSidebar">
 <div class="flex flex-col gap-space-md">
 <div class="flex items-center gap-space-sm px-space-xs py-space-xs">
-<img alt="DevTrail Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAi46iHD8CeC48OwJKitPG8DAlw2yfY4H4vBLNUuXqxWyGh-PhS_fn0jxJ80JCe7xkCJkT382w54iT5ypZ1T-a2jrEkXAiC9XYmOSG_qy0WnVbH9_MAmwjJtdw3IVPFYoDp7FWXSc6HRt5RhpSlWyA4l4GIshrU80aWeP87gdLScZSqe6bc8EGsMJi_RxSfiTPxLKLyNG9rhP4wo00KjNEASmi_bJWSuw9Y8etFBHXLcA"/>
+<img alt="DevTrail Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAi46iHD8CeC48OwJKitPG8DAlw2yfY4H4vBLNUuXqxWyGh-PhS_fn0jxJ80JCe7xkCJkT382w54iT5ypZ1T-a2jrEkXAiC9XYmOSG_qy0WnVbH9_MAmwjJtdw3IVPFYoDp7FWXSc6HRt5RhpSlWyA4l4GIshrU80aWeP87gdLScZSqe6bc8EGsMJi_RxSfiTPxLKLyNG9rhP4wo00KjNEASmi_bJWSuw9Y8etFBHXLcA">
 <span class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight">DevTrail</span>
 </div>
 <nav class="flex flex-col gap-space-xs" data-active-classes="bg-primary-container text-on-primary-container font-headline-sm text-label-md rounded-lg">
@@ -178,7 +176,7 @@
 </div>
 <div class="flex items-center gap-space-sm p-space-sm rounded-lg bg-surface-container-low">
 <div class="relative flex-shrink-0">
-<img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDx7F-aFJwGDBhNBJsvE74qU55WzVfRbvWtSXEfYFqt9faOOjsvx7_8I89Gisw54LiK9PdEUrQ6uf2U8lGqgxGmoWbf82BJOoIsgc53zz2P8DYPFhvrnji-w1eCLOgmytKw-u9b0P_to8DHGYO8NR3kgqi-YF2oYN743xN7N9wfaGJFYf_PSFZZqWAU1QXvmGGn3PnylSFKNTkdhfWDYJ8RvfxkO_YB-NYQ_ipVjVve"/>
+<img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDx7F-aFJwGDBhNBJsvE74qU55WzVfRbvWtSXEfYFqt9faOOjsvx7_8I89Gisw54LiK9PdEUrQ6uf2U8lGqgxGmoWbf82BJOoIsgc53zz2P8DYPFhvrnji-w1eCLOgmytKw-u9b0P_to8DHGYO8NR3kgqi-YF2oYN743xN7N9wfaGJFYf_PSFZZqWAU1QXvmGGn3PnylSFKNTkdhfWDYJ8RvfxkO_YB-NYQ_ipVjVve">
 <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-tertiary ring-2 ring-surface-container-lowest"></span>
 </div>
 <div class="flex flex-col min-w-0 flex-1">
@@ -190,7 +188,7 @@
 </div>
 </aside>
 <!-- Main Shell Content -->
-<div class="pl-72 h-screen flex flex-col transition-all duration-300" id="shellWrapper">
+<div class="pl-72 h-[1024px] flex flex-col transition-all duration-300" id="shellWrapper" data-stitch-vh="h-[1024px]===h-screen">
 <!-- Persistent Top Bar -->
 <header class="fixed top-0 left-72 right-0 h-16 bg-surface/80 backdrop-blur-xl z-40 flex items-center justify-between px-gutter shadow-[0_1px_8px_rgba(0,0,0,0.15)] transition-all duration-300" id="topBar">
 <div class="flex items-center gap-space-md">
@@ -203,14 +201,14 @@
 <div class="flex items-center gap-space-md">
 <div class="relative flex items-center">
 <span class="material-symbols-outlined absolute left-space-sm text-outline text-base">search</span>
-<input class="bg-surface-container-low text-on-surface placeholder:text-outline font-body-sm text-body-sm pl-8 pr-12 py-1.5 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary w-64 transition-all border-0" placeholder="Quick jump... (Cmd+P)" type="text"/>
+<input class="bg-surface-container-low text-on-surface placeholder:text-outline font-body-sm text-body-sm pl-8 pr-12 py-1.5 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary w-64 transition-all border-0" placeholder="Quick jump... (Cmd+P)" type="text">
 <kbd class="absolute right-space-sm font-code-sm text-code-sm text-on-surface-variant">⌘P</kbd>
 </div>
 <button aria-label="Notifications" class="relative p-space-xs rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors">
 <span class="material-symbols-outlined text-xl">notifications</span>
 <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-secondary"></span>
 </button>
-<img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDx7F-aFJwGDBhNBJsvE74qU55WzVfRbvWtSXEfYFqt9faOOjsvx7_8I89Gisw54LiK9PdEUrQ6uf2U8lGqgxGmoWbf82BJOoIsgc53zz2P8DYPFhvrnji-w1eCLOgmytKw-u9b0P_to8DHGYO8NR3kgqi-YF2oYN743xN7N9wfaGJFYf_PSFZZqWAU1QXvmGGn3PnylSFKNTkdhfWDYJ8RvfxkO_YB-NYQ_ipVjVve"/>
+<img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDx7F-aFJwGDBhNBJsvE74qU55WzVfRbvWtSXEfYFqt9faOOjsvx7_8I89Gisw54LiK9PdEUrQ6uf2U8lGqgxGmoWbf82BJOoIsgc53zz2P8DYPFhvrnji-w1eCLOgmytKw-u9b0P_to8DHGYO8NR3kgqi-YF2oYN743xN7N9wfaGJFYf_PSFZZqWAU1QXvmGGn3PnylSFKNTkdhfWDYJ8RvfxkO_YB-NYQ_ipVjVve">
 </div>
 </header>
 <!-- Main Journey Workspace -->
@@ -270,16 +268,16 @@
 <!-- Scaled Inner World (2900px wide for generous 380px+ station spacing) -->
 <div class="relative h-full min-h-[600px] w-[2900px] origin-left transition-transform duration-150 ease-out" id="canvasWorld">
 <!-- Continuous Horizontal Winding SVG Path -->
-<svg class="absolute inset-0 w-[2900px] h-full pointer-events-none" fill="none" preserveaspectratio="none" viewbox="0 0 2900 640">
+<svg class="absolute inset-0 w-[2900px] h-full pointer-events-none" fill="none" preserveAspectRatio="none" viewBox="0 0 2900 640">
 <defs>
-<lineargradient id="serpentineGlow" x1="0%" x2="100%" y1="0%" y2="0%">
+<linearGradient id="serpentineGlow" x1="0%" x2="100%" y1="0%" y2="0%">
 <stop offset="0%" stop-color="#4edea3" stop-opacity="0.85"></stop>
 <stop offset="30%" stop-color="#4cd7f6" stop-opacity="0.95"></stop>
 <stop offset="65%" stop-color="#7c3aed" stop-opacity="1"></stop>
 <stop offset="100%" stop-color="#d2bbff" stop-opacity="0.9"></stop>
-</lineargradient>
+</linearGradient>
 <filter height="160%" id="pathShadow" width="120%" x="-10%" y="-30%">
-<fedropshadow dx="0" dy="8" flood-color="#7c3aed" flood-opacity="0.35" stddeviation="12"></fedropshadow>
+<feDropShadow dx="0" dy="8" flood-color="#7c3aed" flood-opacity="0.35" stdDeviation="12"></feDropShadow>
 </filter>
 </defs>
 <!-- Ground Shadow Track -->
@@ -463,7 +461,7 @@
 <span class="font-code-sm text-code-sm text-secondary">7 Stations</span>
 </div>
 <div class="relative w-full h-14 rounded-lg bg-surface-container-lowest overflow-hidden cursor-pointer border border-outline-variant/20" id="minimapTrack">
-<svg class="w-full h-full" fill="none" preserveaspectratio="none" viewbox="0 0 2900 640">
+<svg class="w-full h-full" fill="none" preserveAspectRatio="none" viewBox="0 0 2900 640">
 <path d="M 140 360 C 260 360, 320 210, 520 210 C 720 210, 760 440, 960 440 C 1160 440, 1200 200, 1400 200 C 1600 200, 1640 430, 1840 430 C 2040 430, 2080 210, 2280 210 C 2480 210, 2520 420, 2720 420" stroke="#7c3aed" stroke-linecap="round" stroke-width="24"></path>
 <circle cx="140" cy="360" fill="#4edea3" r="36"></circle>
 <circle cx="520" cy="210" fill="#4cd7f6" r="36"></circle>

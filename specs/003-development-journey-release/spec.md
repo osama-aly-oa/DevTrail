@@ -4,7 +4,7 @@
 
 **Created** · 2026-11-28
 
-**Status** · Specification and clarifications approved for planning on 2026-12-01
+**Status** · The product owner approved the MVP finalization revision for planning on 2026-12-02. The original release specification and clarifications were approved for planning on 2026-12-01.
 
 **Input** · Human product owner's Consolidated Next Release Specification
 
@@ -186,15 +186,15 @@ As the owner, I want a consistent workspace that retains the development history
 
 ### Approved Design References
 
-The local Stitch index identifies Journey V2 as the approved Journey reference. Match its continuous curve, generous spacing, expandable canvas, navigation controls, minimap, and collapsible inspector. Use the Overview's at-a-glance layout and drilldown, and the Studio's progression from session context to generation, review, and finalization. Carry the visual language to additional screens. [Reference index](../../docs/DevTrail-design-references/docs/design/README.md) · [Design system](../../docs/DevTrail-design-references/docs/design/DESIGN.md)
+The local Stitch index identifies Journey V2 as the approved Journey reference. Match its continuous curve, generous spacing, expandable canvas, navigation controls, minimap, and collapsible inspector. Use the Overview's at-a-glance layout and drilldown, and the Studio's progression from session context to generation, review, and finalization. Carry the visual language to additional screens. [Reference index](https://github.com/osama-aly-oa/DevTrail/blob/aa2ce6c19f264c22b7935a4b3142e8fcd9192922/docs/DevTrail-design-references/docs/design/README.md) · [Design system](https://github.com/osama-aly-oa/DevTrail/blob/aa2ce6c19f264c22b7935a4b3142e8fcd9192922/docs/DevTrail-design-references/docs/design/DESIGN.md)
 
 | Reference | Inspected assets | Role |
 | --- | --- | --- |
-| Overview Dashboard | [Screenshot](../../docs/DevTrail-design-references/docs/design/references/overview/screen.png) · [Stitch export](../../docs/DevTrail-design-references/docs/design/references/overview/code.html) | Approved visual direction for summary, heatmap, distribution, and recent sessions. |
-| AI-Assisted Session Studio | [Screenshot](../../docs/DevTrail-design-references/docs/design/references/session-studio/screen.png) · [Stitch export](../../docs/DevTrail-design-references/docs/design/references/session-studio/code.html) | Approved visual direction for session context, editable fields, and review actions. |
-| Development Journey V2 | [Screenshot](../../docs/DevTrail-design-references/docs/design/references/journey/screen.png) · [Stitch export](../../docs/DevTrail-design-references/docs/design/references/journey/code.html) | Governing Journey visual direction. |
-| Archived Journey V1 | [Screenshot](../../docs/DevTrail-design-references/docs/design/references/archive/journey-v1/screen.png) · [Stitch export](../../docs/DevTrail-design-references/docs/design/references/archive/journey-v1/code.html) | Historical reference for the earlier, crowded layout. |
-| Original roadmap inspiration | [Image](../../docs/DevTrail-design-references/docs/design/references/roadmap-inspiration.png) | Concept reference for the winding path. |
+| Overview Dashboard | [Screenshot](https://github.com/osama-aly-oa/DevTrail/blob/aa2ce6c19f264c22b7935a4b3142e8fcd9192922/docs/DevTrail-design-references/docs/design/references/overview/screen.png) · [Stitch export](https://github.com/osama-aly-oa/DevTrail/blob/aa2ce6c19f264c22b7935a4b3142e8fcd9192922/docs/DevTrail-design-references/docs/design/references/overview/code.html) | Approved visual direction for summary, heatmap, distribution, and recent sessions. |
+| AI-Assisted Session Studio | [Screenshot](https://github.com/osama-aly-oa/DevTrail/blob/aa2ce6c19f264c22b7935a4b3142e8fcd9192922/docs/DevTrail-design-references/docs/design/references/session-studio/screen.png) · [Stitch export](https://github.com/osama-aly-oa/DevTrail/blob/aa2ce6c19f264c22b7935a4b3142e8fcd9192922/docs/DevTrail-design-references/docs/design/references/session-studio/code.html) | Approved visual direction for session context, editable fields, and review actions. |
+| Development Journey V2 | [Screenshot](https://github.com/osama-aly-oa/DevTrail/blob/aa2ce6c19f264c22b7935a4b3142e8fcd9192922/docs/DevTrail-design-references/docs/design/references/journey/screen.png) · [Stitch export](https://github.com/osama-aly-oa/DevTrail/blob/aa2ce6c19f264c22b7935a4b3142e8fcd9192922/docs/DevTrail-design-references/docs/design/references/journey/code.html) | Governing Journey visual direction. |
+| Archived Journey V1 | [Screenshot](https://github.com/osama-aly-oa/DevTrail/blob/aa2ce6c19f264c22b7935a4b3142e8fcd9192922/docs/DevTrail-design-references/docs/design/references/archive/journey-v1/screen.png) · [Stitch export](https://github.com/osama-aly-oa/DevTrail/blob/aa2ce6c19f264c22b7935a4b3142e8fcd9192922/docs/DevTrail-design-references/docs/design/references/archive/journey-v1/code.html) | Historical reference for the earlier, crowded layout. |
+| Original roadmap inspiration | [Image](https://github.com/osama-aly-oa/DevTrail/blob/aa2ce6c19f264c22b7935a4b3142e8fcd9192922/docs/DevTrail-design-references/docs/design/references/roadmap-inspiration.png) | Concept reference for the winding path. |
 
 Use the exports as visual references and evolve the existing frontend. Release requirements govern functionality. Disregard mockup-only architecture health and session health scores, future or locked stages, AI coaching and recommendations, artificial completion figures, unsupported privacy or retention claims, and heatmap captions that use a basis other than finalized session counts.
 
@@ -247,4 +247,138 @@ During implementation, add automated coverage for the acceptance scenarios and r
 
 - Existing Istanbul date conventions and Monday-start weekly grouping carry forward. Keyboard operation and the 320 CSS pixel check make the brief's accessibility and responsive requirements verifiable using existing review practices.
 - Story priorities express product value within this single release. The 36-station fixture operationalizes the requested support for dozens of stations.
-- GitHub operations depend on repository availability and the owner's granted access. AI generation depends on available evidence and service availability. The manual workspace must remain usable independently.
+- GitHub operations depend on repository availability and the owner's granted access. Phase 05 makes AI assistance depend on workspace evidence alone. The manual workspace must remain usable independently.
+
+## Phase 05 — Comprehensive Mock AI experience and repository cleanup
+
+**Product scope** · Approved by the product owner in the revised Phase 05 brief on 2026-12-02
+
+**Release branch** · `003-development-journey-release`
+
+DevTrail will demonstrate an AI-assisted developer growth workspace using simulated suggestions grounded in actual workspace records. This brief supersedes the release's OpenAI and Ollama requirements and retains approved authoring, persistence, GitHub, and visual behavior. [Requirements](../../docs/REQUIREMENTS.md) · [Architecture](../../docs/ARCHITECTURE.md) · [Database](../../docs/DATABASE.md) · [API](../../docs/API.md) · [Roadmap](../../docs/ROADMAP.md) · [Constitution](../../.specify/memory/constitution.md)
+
+### User scenarios and testing
+
+1. **Document a session in Studio (P1).** Select a project and request suggestions from current work details, with and without eligible stored GitHub context. Review the proposals field by field. Generate an alternative, keep manual text, apply or edit proposals, and save or finalize the session. Reopen it and verify the resulting text and original duration.
+2. **Review Project Evolution (P1).** Generate and refresh stages for a project with finalized history. Check each stage's date range, source links, accomplishments, learning highlights, challenges, and recorded time against those sessions. Reopen the saved stages and verify the empty and outdated states.
+3. **Explore developer growth (P1).** Use the existing project and workspace insight surfaces to see context-specific observations, possible difficulties, learning opportunities, and actionable recommendations. Compare two projects with distinct histories and a project with no history. Check that recorded facts and hypothetical suggestions are easy to distinguish.
+4. **Run the demonstration and verify the existing design (P1).** Run the application with its normal local data store and no AI credentials, model, daemon, or external AI service. Audit every existing AI control through the running application and compare desktop and narrow screenshots in both themes against a pre-implementation baseline with equivalent data and viewports.
+
+### Edge cases
+
+- With sparse input or missing GitHub context, give a useful next step, omit unsupported factual statements, and keep the manual workflow available. Stored history may inform suggestions about current work. Claims about newly completed work require current evidence.
+- When a generation is cancelled, fails, or becomes stale because the session or source records changed, preserve entered text, approvals and the last saved result. Keep existing integrity checks and recovery controls functional.
+- Preserve historical saved sessions, GitHub context, AI provenance, consent records, and Evolution results. Keep protected and private scope boundaries when processing stored evidence.
+- When a capability has no existing user interface entry point, use a compatible content or status slot if available and report what could not be surfaced within the approved design.
+
+### Functional requirements
+
+| ID | Requirement |
+| --- | --- |
+| P05-FR-001 | Generate clearly labelled Mock AI output from real workspace records, including project metadata, sessions, current inputs, recorded time, learning and difficulties, and eligible locally stored GitHub context. Keep generation independent of network access and external AI infrastructure. |
+| P05-FR-002 | In Studio, support title, work summary, learning notes, challenges, technical decisions, technologies, tags, and existing activity categories. Preserve preview, regeneration, review, edit and explicit approval, undo, draft and finalization, and reopening. Applying proposals changes editor values only on explicit approval. |
+| P05-FR-003 | Provide project-specific progress, accomplishments, patterns, strengths, areas for attention, learning opportunities, and recommended next actions. Provide workspace insights about consistency, learning, active projects, recurring difficulties, and habits. Use actual stored records and clearly label recommendations and potential challenges. |
+| P05-FR-004 | Generate and refresh saved Evolution stages from finalized sessions. Preserve chronological order, exact recorded time and source links. Derive factual accomplishments and learning highlights from those sources. |
+| P05-FR-005 | Offer reasonable alternatives on repeated requests when sufficient context exists. Preserve all factual dates, statistics and durations across variants. Keep repeatable verification and informative insufficient-data states. |
+| P05-FR-006 | Preserve navigation, layouts, styling, typography, chart and timeline components, responsive behavior, and the approved purple visual identity. Wire every existing AI control and use existing content, control, and status surfaces for the new behavior. |
+| P05-FR-007 | Retire real AI implementations, obsolete configuration and active documentation, unused AI dependencies, and workspace-local provider artifacts. Preserve shared software, unrelated models or branches, Git history, valuable working changes, existing data, and independent GitHub functionality. |
+
+### Measurable outcomes
+
+| ID | Acceptance outcome |
+| --- | --- |
+| P05-SC-001 | Run Studio and Evolution generation with no AI credentials, daemon or model. Verify that generation makes no external requests, including when selected local GitHub evidence is present. Verify independent GitHub use through its existing workflow. |
+| P05-SC-002 | Exercise every existing AI control in the running browser. In Studio, generate and regenerate at least one field, keep manual content, explicitly apply and edit proposals, save, finalize, and reopen the resulting session with exact saved text and unchanged duration. |
+| P05-SC-003 | Generate, reopen, and refresh Evolution with multiple finalized sessions. Check that every eligible source appears once in chronological order and that all displayed dates, accomplishments and recorded minutes are supported by source records. |
+| P05-SC-004 | Compare suggestions for two distinct projects, two variants from the same evidence, and an empty workspace or scope. Check that recommendations vary with context, that facts remain stable across variants, and that empty scopes give usable guidance. |
+| P05-SC-005 | Compare equivalent pre- and post-implementation screenshots at desktop and 320 CSS pixels in both themes. Record approved content and status changes, the visual comparison results, and any limitations caused by the design constraint. |
+| P05-SC-006 | Report the retired runtime, configuration, local artifacts and branch audit, and record the applicable automated, database, build and live browser results with any gaps. [Verification commands](../../README.md#verification) |
+
+### Assumptions
+
+- Use an isolated workspace with representative records for verification and screenshots. The existing separate GitHub integration continues to depend on repository availability and the owner's access.
+- Use the current release checkout, including accepted uncommitted UI improvements, as the design baseline. Keep the existing approval and finalization rules, and compute activity and durations using the established finalized-session and Istanbul calendar semantics.
+
+## MVP finalization and product simplification
+
+**Input** · Product owner's MVP Finalization & Product Simplification brief, 2026-12-02
+
+**Product principle** · Simple Architecture, Rich User Experience
+
+This revision takes precedence where earlier release or Phase 05 wording conflicts with the finalization brief. Unaffected behavior and approvals carry forward on `003-development-journey-release`. Development Sessions remain the source of recorded work, learning, and challenges. [Requirements](../../docs/REQUIREMENTS.md) · [Architecture](../../docs/ARCHITECTURE.md) · [Database](../../docs/DATABASE.md) · [API](../../docs/API.md) · [Roadmap](../../docs/ROADMAP.md) · [Constitution](../../.specify/memory/constitution.md)
+
+The [Project Workspace requirements](../../docs/REQUIREMENTS.md#project-workspace) supersede references to keeping the Project Insights tab. Verify project-scoped suggestions in standalone Insights.
+
+### User scenarios and testing
+
+1. **Document a development session (P1).** Given a new or existing project, create a session and optionally connect a GitHub repository, select a branch, and adjust the selected commits. Verify that manual writing works with no repository. Open both the create and edit forms and verify that Tags, Categories & References starts expanded, can be collapsed and reopened, and retains its values. Generate and regenerate proposals in Studio, review simulated learning and challenge suggestions, approve or edit selected text, save and reopen the draft, then finalize and reopen it with the entered duration and reviewed content intact.
+2. **Read activity on Overview (P1).** Given a fresh Overview with no period preference, verify Year is selected. Switch among Day, Week, Month, Year, and a custom range, and apply a project filter. In a fixture with zero, one, two, three, four, and five finalized sessions on different dates, plus a draft, check the legend, the heatmap colors, and day drilldown by pointer and keyboard. Where one session is the highest daily count in a scope, verify it still uses the lowest active color.
+3. **Explore the unified Journey (P1).** Given two projects with mixed finalized sessions and drafts, open Journey and verify All Activity is selected. In Daily and Weekly, apply each activity type and project scope. In Project Evolution, select a project, generate or reopen saved stages, and repeat the activity filters in the saved and chronological fallback states. Select a station and navigate from the relevant learning, challenge, or work evidence to its source session. Verify navigation and readability using small, medium, and large histories.
+4. **Keep historical information available (P1).** Given a workspace with existing session notes, reflections or challenges linked to one or more sessions, and records with no session link, inventory those records before retiring the workflows. After upgrade, compare content and associations with the inventory, verify that the applicable history is still accessible, and verify that the retired actions, independent management, knowledge verification, and reflection-specific search are unavailable.
+
+### Edge cases
+
+- With an empty workspace, a project without GitHub, or sparse notes, keep manual entry usable and show available guidance or an empty state. A draft can be saved with the existing minimum inputs. Simulated content is subject to review, and evidence gaps leave factual claims unsupported and therefore omitted.
+- Whitespace-only or missing learning and challenge notes create no corresponding activity. A session can contribute to both filters and appears once in the group under All Activity. A missing duration stays unmeasured. Stable chronological ordering uses the existing Istanbul calendar and Monday-start weeks.
+- Changing the activity filter in Evolution keeps the existing project scope, saved stages, and explicit refresh behavior. Show an appropriate empty state when no matching source sessions remain. A stale result must continue to indicate that it needs refresh, and a removed or no-longer-eligible source supplies no current activity.
+- Where legacy records are unattached, linked to multiple sessions, repeat existing content, or conflict with session notes, preserve their content and associations and avoid routine duplication or overwriting. The compatibility strategy and treatment of these cases belong to the plan.
+
+### Functional requirements
+
+| ID | Requirement |
+| --- | --- |
+| MVP-FR-001 | Keep the existing project and Session Studio workflow, including manual entry, draft, explicit finalization, edit and reopen, and optional GitHub context. Work Summary is the primary record of completed work. Remove Work Focus from the editor, session details, other application surfaces, and proposals. Preserve historical Work Focus values and lineage in storage. |
+| MVP-FR-002 | Retire “Reflect on this session,” “Extract a challenge,” independent reflection and challenge management, knowledge verification, separate challenge resolution and solution tracking, and reflection-specific search and filters. Remove routes, dialogs, components, endpoints, services, dependencies, and configuration used exclusively by the retired workflows. Preserve unrelated workspace behavior and existing navigation. |
+| MVP-FR-003 | Inspect persisted reflections and challenges before retirement. Preserve valuable text, provenance and associations, and consolidate information into existing session fields where a reliable association and safe mapping exist. Keep unconsolidated historical content recoverable and relevant history accessible through the existing workspace. Preserve current session notes, prior migration history, and database integrity. Any required upgrade must proceed forward and preserve data. |
+| MVP-FR-004 | Generate backend Mock AI proposals from available project information, current inputs, saved sessions and notes, and eligible GitHub branch and commit context. Use contextual templates and controlled variation. Propose title, work summary, Learning Notes, Challenges, technologies, tags, and existing activity categories, and retain technical decisions. Metadata suggestions are optional, deduplicated additions to current values after review and explicit approval. Reference links are entirely manual. Clearly label simulated learning and challenge suggestions for owner review. Fabricated completed work, durations, historical events, and verified personal experiences are prohibited. Preserve existing Project Insights, Overview Insights, Project Evolution, scoped authorization, and independent GitHub operations. Assistance requires no external inference, AI credentials, or local models. |
+| MVP-FR-005 | Start Tags, Categories & References expanded on create and edit. Keep manual collapse, styling, fields, and saved values. |
+| MVP-FR-006 | Default Overview to Year in the absence of an explicit period selection. Continue to honor Day, Week, Month, Year, custom ranges, and project filters. Preserve existing date drilldown, keyboard operation, and other Overview behavior. |
+| MVP-FR-007 | Color each Overview heatmap day from its scoped finalized-session count using levels 0, 1, 2, 3, and 4 for counts 0, 1, 2, 3, and 4 or more, respectively. Preserve the four activity colors and separate empty style. Explain the count levels in the legend and keep the yearly grid compact, aligned, readable, and keyboard-operable. |
+| MVP-FR-008 | Keep a single Journey with Daily, Weekly, and Project Evolution and the existing project filter. Add All Activity, Sessions, Learning, and Challenges to that interface, with All Activity as default. Use only eligible finalized sessions. Sessions shows documented work, dates, and recorded durations. Learning and Challenges show the relevant nonblank evidence from the underlying sessions. Keep day, week, and saved stage or fallback grouping meaningful and chronological under filtering. |
+| MVP-FR-009 | Distinguish activity types consistently in Journey. The inspector shows the station's applicable evidence and offers access to the associated session records. Exclude empty groups in filtered views and avoid duplicate source listings, overlapping stations, and misleading order. When Project Evolution is selected, preserve its existing single-project scope, saved and outdated states, explicit generation and refresh, and chronological fallback. Filtering applies to available source evidence without regenerating stages. |
+| MVP-FR-010 | Match the approved Journey V2 screenshot and HTML as closely as technically possible, including layout, canvas composition, route curves, station geometry and cards, typography, backgrounds and gradients, colors, borders, shadows, start and current indicators, minimap, toolbar, zoom, filters, and inspector. Preserve drag-to-pan, zoom, fit-to-view, station navigation, keyboard access, and responsive behavior. Derive the layout from real history and support growing station counts. Sample content and controls used only for display are outside the production design. Preserve the established designs, theme, type system, purple identity, and sidebar outside the requested changes. [Journey V2 screenshot](https://github.com/osama-aly-oa/DevTrail/blob/aa2ce6c19f264c22b7935a4b3142e8fcd9192922/docs/DevTrail-design-references/docs/design/references/journey/screen.png) · [Journey V2 HTML export](https://github.com/osama-aly-oa/DevTrail/blob/aa2ce6c19f264c22b7935a4b3142e8fcd9192922/docs/DevTrail-design-references/docs/design/references/journey/code.html) |
+
+**Key records** · Projects organize Development Sessions. Learning and challenges belong to those sessions. Journey stations group finalized sessions and link to those records. Project Evolution retains its approved saved grouping and lineage. Historical reflections and independent challenges are protected existing data.
+
+### Measurable outcomes
+
+| ID | Acceptance outcome |
+| --- | --- |
+| MVP-SC-001 | From project creation through session reopen, complete the manual and Mock AI authoring flows, including independent GitHub connection and branch and commit selection in the GitHub-enabled flow. Proposals cover learning and challenges, identify simulated suggestions, protect owner text until approval, vary where evidence supports alternatives, and preserve the original recorded duration and finalization rules. Verify Project Insights, Overview Insights, and Project Evolution without a model, service credentials, or outbound AI requests. |
+| MVP-SC-002 | With a new period scope and with explicitly selected periods and ranges, verify Year default and prior filter behavior. Confirm exact counts and five heatmap levels using days with zero through five finalized sessions, repeated under a changed period and project scope and alongside drafts. Check the year grid, legend, keyboard focus, and finalized-day drilldown in both themes. |
+| MVP-SC-003 | Exercise the four activity types in all three Journey modes and with different project scopes. Include empty and mixed notes, overlapping activity types, missing duration, chronological fallback, and draft exclusion. Check visible dates and durations against saved records and follow source links from each applicable activity type. Validate pan, zoom, fit, current position, minimap, inspection, scrolling, and keyboard access on small, medium, and large datasets, including the existing 36-station fixture size. |
+| MVP-SC-004 | Capture the current checkout before Journey implementation and final screenshots for Daily, Weekly, and Project Evolution. Compare the approved reference with corresponding viewport and data states using isolated synthetic fixtures, including the inspector open and closed. Verify both themes, responsive layouts, start/current markers, and readable spacing. Record remaining differences and their impact for explicit visual acceptance. If an authoritative asset cannot be used, record the limitation. |
+| MVP-SC-005 | After the upgrade, compare the historical inventory to confirm content and links survive, validate database integrity and prior migration checksums, and verify removed workflows and exclusively obsolete runtime paths are gone. Confirm normal authentication, authorization, manual authoring, and unrelated workspace behavior with empty and upgraded workspaces. |
+| MVP-SC-006 | Report the actual results of relevant unit, PostgreSQL integration, browser, lint, type, and production build checks, with separate evidence for controlled GitHub tests and any live GitHub checks. Supply the screenshot pairs, repository cleanup and data-preservation decisions, verification limits, and remaining human acceptance items. |
+
+### Assumptions
+
+- Keep existing daily and weekly grouping and single-project Evolution. Apply activity types within those groups and retain one station per matching group. Detailed aggregation and the historical access path will be reviewed in planning.
+- Use the current dirty release checkout for before captures. Use production-equivalent behavior with synthetic test data, and preserve the current accepted shell and the existing 320 CSS pixel responsive check. Journey V2 governs the requested Journey visual corrections.
+
+## Phase 06 — Knowledge Hub
+
+The owner's December 3, 2026 implementation brief approves this scope and the three Stitch states. This phase extends the release navigation in FR-021. The existing session and project workflows remain the source of the library's content. [Requirements](../../docs/REQUIREMENTS.md) · [Architecture](../../docs/ARCHITECTURE.md) · [Database](../../docs/DATABASE.md) · [API](../../docs/API.md) · [Roadmap](../../docs/ROADMAP.md) · [Constitution](../../.specify/memory/constitution.md)
+
+### User scenarios and acceptance
+
+1. **Rediscover recorded knowledge (P1).** Open the fifth sidebar destination. See counts for Learning Notes, Technical Challenges and Topics, followed by topic exploration and an ordered grid. Compare the counts and entries against finalized source sessions containing both kinds of text, just one kind, or neither. Drafts, whitespace-only text and unapproved suggestions contribute zero entries.
+2. **Narrow the library (P1).** Search knowledge content and combine All Knowledge, Learning Notes or Challenges with project, topic and date range. Selecting a topic in the explorer shows its active state. Every result satisfies every active criterion. Change between newest and oldest first, traverse the results using the workspace pagination convention, then clear the criteria to recover the default library.
+3. **Return to context (P1).** Open an entry by keyboard or pointer. A scrollable drawer shows its complete saved content, type, project, original session date and topics. The source link opens the correct session. Closing the drawer returns the owner to the library with their place and criteria intact.
+
+### Functional requirements
+
+| ID | Requirement |
+| --- | --- |
+| P06-FR-001 | Derive the read-only library, counts and topics from the owner's finalized sessions. Use existing saved Learning Notes, Challenges and tags. A session may supply both kinds of knowledge. Reflect edits, deletions and eligibility changes on subsequent reads. Preserve authentication, access restrictions and Istanbul calendar semantics. |
+| P06-FR-002 | Support all discovery controls described in scenario 2 together, including inclusive dates, stable chronological ordering and clearing filters. Distinguish an empty library from a search with no results. Surface loading and read failures. |
+| P06-FR-003 | Give each entry a meaningful heading derived from its text or source metadata and a bounded preview. Preserve the recorded evidence in the drawer. Only display technical details and resolutions the owner actually recorded. |
+| P06-FR-004 | Use the existing purple workspace shell. Group filters compactly and align cards in a responsive grid with two or three columns where space permits. Use readable contrast, consistent card anatomy, subtle type cues and keyboard-accessible controls. Include direct source navigation. |
+| P06-FR-005 | Keep the feature a projection of current session data. Independent authoring, extra knowledge storage, migrations, new AI, favorites, study tools, seeding changes and redesigns of other destinations are outside this phase. |
+
+### Measurable outcomes
+
+- Verify exact metrics and entries for mixed finalized and draft sessions, multiple projects, shared tags, and blank or missing fields. After a source update, deletion or eligibility change, verify both entries and counts against the surviving sources. Verify unauthenticated and unauthorized reads are denied.
+- For a library spanning multiple pages, verify the exact matches under combined search and filters, both chronological orders and boundary dates. Visiting every page once returns each matching entry once. Clearing criteria restores the initial result set.
+- Compare the running application with the [default library](../../docs/DevTrail-design-references/stitch_migrated_copy_of_devtrail_developer_journey_workspace/knowledge_hub/code.html), [active topic](../../docs/DevTrail-design-references/stitch_migrated_copy_of_devtrail_developer_journey_workspace/knowledge_hub_active_topic_filter/code.html) and [detail drawer](../../docs/DevTrail-design-references/stitch_migrated_copy_of_devtrail_developer_journey_workspace/knowledge_hub_detail_drawer/code.html). Exercise narrow and wide layouts, keyboard interaction, long content and a real source link. Check loading, empty, no-results and error states.
+- Report executed automated, browser, lint, type and build checks and remaining gaps before human product acceptance.
