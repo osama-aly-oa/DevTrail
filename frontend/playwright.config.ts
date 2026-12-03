@@ -37,6 +37,8 @@ export default defineConfig({
         PORT: apiPort,
         DATABASE_URL: database,
         SESSION_SECRET: randomBytes(32).toString('hex'),
+        GITHUB_TOKEN: '',
+        GITHUB_BRANCH_WRITE_TOKEN: '',
       },
     },
     {

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 
@@ -41,7 +41,9 @@ async function addProject(page: Page, name: string, headers: Record<string, stri
 }
 
 async function addEntry(page: Page, data: { projectId: string; workSummary: string; sessionDate: string }, headers: Record<string, string>) {
-  const response = await page.request.post(api + '/sessions', { data, headers });
+  const response = await page.request.post(api + '/sessions', {
+    data: { ...data, title: 'Fixture session', status: 'final' }, headers,
+  });
   expect(response.status()).toBe(201);
 }
 
@@ -57,6 +59,56 @@ function observeErrors(page: Page) {
   });
   return errors;
 }
+
+test('defaults Overview to Year and gives finalized daily counts fixed activity colors', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await signIn(page, '/overview');
+  const headers = await ownerHeaders(page);
+  const main = await addProject(page, 'Heatmap ' + randomUUID(), headers);
+  const other = await addProject(page, 'Single day ' + randomUUID(), headers);
+  const dates = Array.from({ length: 6 }, (_, index) => new Date(Date.now() - (8 - index) * 86_400_000).toISOString().slice(0, 10));
+  await Promise.all(dates.flatMap((sessionDate, count) => Array.from({ length: count }, (_, index) =>
+    addEntry(page, { projectId: main, workSummary: `Finalized activity ${count} / ${index}`, sessionDate }, headers))));
+  await addEntry(page, { projectId: other, workSummary: 'Only activity', sessionDate: dates[1]! }, headers);
+  const draft = await page.request.post(api + '/sessions', { headers, data: { projectId: main, sessionDate: dates[0] } });
+  expect(draft.status()).toBe(201);
+
+  await page.goto('/overview?projectId=' + main);
+  await expect(page.getByRole('button', { name: 'Year', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const calendar = page.getByRole('group', { name: 'Contribution calendar' });
+  const day = (index: number) => calendar.locator(`[data-day="${dates[index]}"]`);
+  for (const index of dates.keys()) await expect(day(index)).toHaveAttribute('data-level', String(Math.min(index, 4)));
+  const grid = calendar.locator('.heatmap');
+  const desktop = await calendar.boundingBox();
+  const occupiedWidth = await grid.evaluate(element =>
+    element.lastElementChild!.getBoundingClientRect().right - element.firstElementChild!.getBoundingClientRect().left);
+  expect(occupiedWidth).toBeGreaterThan(desktop!.width * .9);
+  for (const index of [0, 1]) {
+    const cell = (await day(index).boundingBox())!;
+    expect(cell.width).toBeCloseTo(cell.height, 1);
+  }
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await calendar.evaluate(element => element.scrollWidth)).toBeGreaterThan(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const legend = page.getByRole('group', { name: 'Finalized sessions per day' });
+  await expect(legend.locator('span')).toHaveText(['0 sessions', '1 session', '2 sessions', '3 sessions', '4+ sessions']);
+  await page.getByRole('button', { name: 'Month', exact: true }).click();
+  await expect(page).toHaveURL(/period=30/);
+  await expect(page.getByRole('button', { name: 'Month', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(day(1)).toHaveAttribute('data-level', '1');
+  await page.getByLabel('Project', { exact: true }).selectOption(other);
+  await expect(page.getByRole('button', { name: 'Month', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(day(1)).toHaveAttribute('data-level', '1');
+  await expect(day(5)).toHaveAttribute('data-level', '0');
+  await day(1).focus();
+  await day(1).press('ArrowDown');
+  await expect(day(2)).toBeFocused();
+  await day(2).press('ArrowUp');
+  await day(1).press('Enter');
+  await expect(page).toHaveURL(/\/sessions\?/);
+  await page.getByRole('link', { name: 'View session: Fixture session', exact: true }).click();
+  await expect(page.getByText('Only activity', { exact: true })).toBeVisible();
+});
 
 test('protects deep links, restores a cookie session, rejects invalid login and revokes access', async ({ page, context }) => {
   const errors = observeErrors(page);
@@ -95,13 +147,13 @@ test('protects deep links, restores a cookie session, rejects invalid login and 
     headers: { ...headers, Cookie: cookie!.name + '=' + cookie!.value },
   });
   expect(revoked.status()).toBe(204);
-  await page.getByRole('link', { name: 'Timeline', exact: true }).click();
+  await page.getByRole('link', { name: 'Journey', exact: true }).click();
   await expect(page.getByText('Your session ended. Sign in to continue.')).toBeVisible();
 
   await page.getByLabel('Username').fill(fixtureOwner);
   await page.getByLabel('Password').fill(fixturePassword);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Daily Timeline' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Development Journey' })).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   expect((await page.request.get(api + '/projects')).status()).toBe(401);
@@ -204,17 +256,17 @@ test('records, reassigns and deletes a session while protecting referenced proje
   await page.getByRole('main').getByRole('link', { name: 'Log session' }).click();
   await expect(page.getByLabel('Project', { exact: true })).toHaveValue(firstProject);
   await page.getByLabel('Session date').fill('2999-01-01');
-  await page.getByRole('button', { name: 'Save session' }).click();
+  await page.getByRole('button', { name: 'Finalize session' }).click();
   await expect(page.getByText('Choose today or an earlier date in Europe/Istanbul.')).toBeVisible();
   await expect(page.getByText('Work summary is required.')).toBeVisible();
 
   await page.getByLabel('Session date').fill('2026-01-02');
-  await page.getByLabel('Work focus').fill('API review');
+  await page.getByLabel('Session title').fill('API review');
   await page.getByLabel('Work summary').fill('Documented the first boundary case.');
   await page.getByLabel('Learning notes').fill('Keep date-only values intact.');
-  await page.getByLabel('Difficulties').fill('Calendar conversion');
-  await page.getByLabel('Next steps').fill('Review the integration tests.');
-  await page.getByRole('button', { name: 'Save session' }).click();
+  await page.getByRole('textbox', { name: 'Challenges' }).fill('Calendar conversion');
+  await expect(page.getByLabel('Next steps')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Finalize session' }).click();
   await expect(page.getByText('Session recorded.')).toBeVisible();
   await expect(page.getByText('Friday, January 2, 2026', { exact: true })).toBeVisible();
   await expect(page.getByText('Keep date-only values intact.')).toBeVisible();
@@ -277,18 +329,24 @@ test('filters and pages grouped history, recovers from read failure and fits a n
   );
   await expect(page.getByText('Other project fixture entry.')).toHaveCount(0);
   await expect(page.getByText('Earlier fixture entry.')).toHaveCount(0);
+  const entries = group.locator('.timeline-event summary');
   await page.getByRole('link', { name: 'Next page' }).click();
+  await expect(entries).toHaveCount(1);
+  await entries.click();
   await expect(page.getByText(name + ' entry 0.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Next page' })).toHaveCount(0);
   await page.reload();
+  await entries.click();
   await expect(page.getByText(name + ' entry 0.')).toBeVisible();
   expect(new URL(page.url()).searchParams.get('projectId')).toBe(primary);
   await page.goBack();
+  await expect(entries).toHaveCount(20);
+  await entries.first().click();
   await expect(page.getByText(name + ' entry 20.')).toBeVisible();
   expect(new URL(page.url()).searchParams.get('offset')).toBeNull();
 
   await page.goto('/projects/' + primary);
-  await expect(page.getByRole('heading', { name: 'Project Journey Review' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Session history' })).toBeVisible();
   await page.getByRole('link', { name: 'Next page' }).click();
   await expect(page.getByText('Earlier fixture entry.')).toBeVisible();
   await expect(page.getByText('Other project fixture entry.')).toHaveCount(0);
@@ -316,6 +374,29 @@ test('filters and pages grouped history, recovers from read failure and fits a n
 });
 
 
+test('keeps mobile navigation keyboard-contained and restores focus on dismissal', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await signIn(page, '/overview');
+  const open = page.getByRole('button', { name: 'Open navigation' });
+  await expect(page.getByRole('link', { name: 'New Session' }).first()).toBeVisible();
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const drawer = page.getByRole('dialog', { name: 'Navigation menu' });
+  await expect(drawer.getByRole('button', { name: 'Close navigation' })).toBeFocused();
+  await expect(page.locator('.workspace-content')).toHaveAttribute('inert', '');
+  await drawer.getByRole('button', { name: 'Sign out' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(drawer.getByRole('link', { name: 'DevTrail home' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  await expect(drawer).toHaveCount(0);
+  await open.click();
+  await drawer.getByRole('link', { name: 'Projects' }).click();
+  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
+  await expect(drawer).toHaveCount(0);
+});
+
 test('fits all primary workspace screens at 320 CSS pixels', async ({ page }) => {
   const errors = observeErrors(page);
   await page.setViewportSize({ width: 320, height: 780 });
@@ -336,9 +417,9 @@ test('fits all primary workspace screens at 320 CSS pixels', async ({ page }) =>
     ['/projects', 'Projects'],
     ['/projects/new', 'New project'],
     ['/projects/' + project + '/edit', 'Edit project'],
-    ['/sessions/new', 'Log a session'],
+    ['/sessions/new', 'AI-Assisted Session Studio'],
     ['/sessions/' + session.id, 'Development session'],
-    ['/sessions/' + session.id + '/edit', 'Edit session'],
+    ['/sessions/' + session.id + '/edit', 'AI-Assisted Session Studio'],
   ] as const;
   for (const [path, heading] of screens) {
     await test.step(heading, async () => {
@@ -361,9 +442,11 @@ test('shows real metrics, searches evidence, exports a report, and persists appe
     timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(new Date());
   const title = 'Trace source-map resolution';
+  const challengeTitle = 'Source-map offset mismatch ' + project.slice(-6);
   const session = await page.request.post(api + '/sessions', { headers, data: {
-    projectId, title, sessionDate: today, durationMinutes: 125, workSummary: 'Compared decoded source map locations with emitted code.',
+    projectId, title, status: 'final', sessionDate: today, durationMinutes: 125, workSummary: 'Compared decoded source map locations with emitted code.',
     learningNotes: 'A source map preserves the relationship between source and generated positions.',
+    challenges: challengeTitle + '\n\nThe first generated line used a different offset.',
     technologies: ['TypeScript', 'Vite'], categories: ['Testing'],
   } });
   expect(session.status()).toBe(201);
@@ -371,38 +454,39 @@ test('shows real metrics, searches evidence, exports a report, and persists appe
     projectId, title: 'Compiler diagnostics baseline', criteria: 'Document source-map boundaries.', status: 'completed', completedDate: today,
   } });
   expect(milestone.status()).toBe(201);
-  const challengeTitle = 'Source-map offset mismatch ' + project.slice(-6);
-  const challenge = await page.request.post(api + '/challenges', { headers, data: {
-    projectId, title: challengeTitle, description: 'The first generated line used a different offset.',
-    solution: 'Normalize both positions before comparing.', status: 'resolved', resolvedDate: today, technologies: ['TypeScript'],
-  } });
-  expect(challenge.status()).toBe(201);
   await page.reload();
-  await page.locator('.filter-popover summary').click();
   await page.getByLabel('Project', { exact: true }).selectOption(projectId);
-  await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page.getByText('2h 5m', { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: new RegExp(title) })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Compiler diagnostics baseline/ })).toBeVisible();
-  await page.locator('.filter-popover summary').click();
+  await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Compiler diagnostics baseline/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /, 1 session$/ })).toHaveAttribute('href', /status=final/);
   if (process.env.E2E_CAPTURE) await page.screenshot({ path: 'test-results/v2-overview-desktop.png', fullPage: true });
 
   await page.keyboard.press('Control+k');
-  await page.getByRole('dialog').getByRole('searchbox').fill(challengeTitle);
-  await page.getByRole('dialog').getByRole('searchbox').press('Enter');
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  const command = palette.getByRole('combobox', { name: 'Search records or jump to a page' });
+  await command.fill(challengeTitle);
+  await expect(palette.getByRole('option', { selected: true })).toHaveText('Search records for “' + challengeTitle + '”');
+  await command.press('Enter');
   await expect(page.getByRole('heading', { name: 'Global search' })).toBeVisible();
-  await page.getByRole('link', { name: new RegExp(challengeTitle) }).click();
+  await page.getByRole('link', { name: new RegExp(title) }).first().click();
   await expect(page.getByText(challengeTitle, { exact: true })).toBeVisible();
-  await expect(page.getByText('Normalize both positions before comparing.')).toBeVisible();
+  await expect(page.getByText('The first generated line used a different offset.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Reflect on this session' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Extract a challenge' })).toHaveCount(0);
 
   await page.goto('/timeline?type=challenge&group=month&projectId=' + projectId);
-  await page.getByText(challengeTitle, { exact: true }).click();
+  await page.getByText(title, { exact: true }).click();
   await page.getByRole('button', { name: 'Event details' }).click();
-  const drawer = page.getByRole('dialog', { name: challengeTitle });
+  const drawer = page.getByRole('dialog', { name: title });
   await expect(drawer.getByRole('link', { name: 'Open challenge' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Event details' })).toBeFocused();
+  for (const path of ['/reflection', '/challenges']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  }
 
   await page.goto('/reports');
   await page.getByLabel('Project', { exact: true }).selectOption(projectId);
@@ -420,12 +504,17 @@ test('shows real metrics, searches evidence, exports a report, and persists appe
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
-  await page.getByRole('link', { name: 'Overview', exact: true }).click();
+  const mobileNavigation = page.getByRole('dialog', { name: 'Navigation menu' });
+  const navigation = mobileNavigation.getByRole('navigation', { name: 'Workspace navigation' });
+  await expect(navigation.getByRole('link')).toHaveText(['Overview', 'Projects', 'Sessions', 'Journey', 'Knowledge Hub']);
+  await expect(mobileNavigation.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(mobileNavigation.getByRole('link', { name: 'New Session', exact: true })).toBeVisible();
+  await navigation.getByRole('link', { name: 'Overview', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Development activity' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open navigation' })).toHaveAttribute('aria-expanded', 'false');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   if (process.env.E2E_CAPTURE) await page.screenshot({ path: 'test-results/v2-overview-mobile-dark.png', animations: 'disabled', fullPage: true });
   await page.goto('/settings');
   await page.getByRole('button', { name: 'Light', exact: true }).click();
@@ -433,13 +522,96 @@ test('shows real metrics, searches evidence, exports a report, and persists appe
   expect(errors).toEqual([]);
 });
 
+test('offers an editable commit scope and keeps the session editable when discovery fails', async ({ page }) => {
+  await signIn(page);
+  const headers = await ownerHeaders(page);
+  const projectId = await addProject(page, 'GitHub context ' + randomUUID(), headers);
+  await page.route('**/api/v1/github/repositories/' + projectId, route => route.fulfill({ json: {
+    data: { owner: 'fixture', name: 'session-context', repositoryId: '101', bindingRevision: 1 },
+  } }));
+  await page.route('**/api/v1/github/repositories/' + projectId + '/branches?*', route => route.fulfill({ json: {
+    data: { defaultBranch: 'main', repositoryId: '101', bindingRevision: 1,
+      branches: [{ name: 'main', headSha: 'a'.repeat(40) }, { name: 'offline', headSha: 'b'.repeat(40) }], page: 1 },
+  } }));
+  await page.route('**/api/v1/github/repositories/' + projectId + '/commits?*', route =>
+    new URL(route.request().url()).searchParams.get('branch') === 'offline'
+      ? route.fulfill({ status: 502, json: { error: { code: 'GITHUB_UNAVAILABLE', message: 'GitHub fixture unavailable.' } } })
+      : route.fulfill({ json: { data: { scopeToken: 'fixture', commits: [
+        { sha: 'a'.repeat(40), subject: 'Recent session work', suggested: true },
+        { sha: 'b'.repeat(40), subject: 'Previously documented work', suggested: false },
+      ] } } }));
+  await page.goto('/sessions/new?projectId=' + projectId);
+  await page.getByText('GitHub context', { exact: true }).click();
+  await page.getByRole('button', { name: 'Browse branches' }).click();
+  const branch = page.getByRole('combobox', { name: 'Branch', exact: true });
+  await expect(branch).toBeEnabled();
+  await branch.selectOption({ value: 'main' });
+  await expect(branch).toHaveValue('main');
+  await expect(page.getByRole('checkbox', { name: /Recent session work/ })).toBeChecked();
+  await page.getByRole('checkbox', { name: /Previously documented work/ }).check();
+  await page.getByLabel('Work summary').fill('Manual text survives provider errors.');
+  await branch.selectOption({ value: 'offline' });
+  await expect(page.getByText('GitHub fixture unavailable.')).toBeVisible();
+  await expect(page.getByLabel('Work summary')).toHaveValue('Manual text survives provider errors.');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible();
+});
+
+if (process.env.E2E_MIGRATED_HISTORY === '1') {
+  test('reopens migrated history and preserves evidence after reassignment', async ({ page }) => {
+    const errors = observeErrors(page);
+    await signIn(page, '/projects/1');
+    await expect(page.getByRole('heading', { name: 'Migrated review project', exact: true })).toBeVisible();
+    await expect(page.getByText('Archived', { exact: true })).toBeVisible();
+    await expect(page.getByText('TypeScript', { exact: true })).toBeVisible();
+    await page.goto('/search?q=' + encodeURIComponent('Historical milestone'));
+    await page.getByRole('link', { name: 'Historical milestone', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Roadmap', exact: true })).toBeVisible();
+    await expect(page.getByText('Historical milestone', { exact: true })).toBeVisible();
+    await page.goto('/projects/1');
+    await page.getByRole('link', { name: 'Edit project' }).click();
+    await expect(page.getByLabel('Status')).toHaveValue('archived');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Choose a current project status.')).toBeVisible();
+
+    await page.goto('/search?q=' + encodeURIComponent('Historical finalized work'));
+    await page.locator('a[href="/sessions/1"]').click();
+    await expect(page.getByText('Historical finalized work', { exact: true })).toBeVisible();
+    await expect(page.getByText('Historical work focus fixture', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Historical next steps', { exact: true })).toBeVisible();
+    await expect(page.getByText('Historical commit', { exact: false })).toBeVisible();
+    await page.getByText('Attachments', { exact: true }).click();
+    const attachment = page.getByRole('link', { name: 'legacy-review.txt' });
+    await expect(attachment).toBeVisible();
+    const response = await page.request.get((await attachment.getAttribute('href'))!);
+    const sha256 = createHash('sha256').update('fixture attachment').digest('hex');
+    expect(createHash('sha256').update(await response.body()).digest('hex')).toBe(sha256);
+
+    const destination = await addProject(page, 'Migrated history destination ' + randomUUID(), await ownerHeaders(page));
+    await page.getByRole('link', { name: 'Edit session' }).click();
+    await expect(page.getByLabel('Work focus')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Session title is required.')).toBeVisible();
+    await page.getByLabel('Project', { exact: true }).selectOption(destination);
+    await page.getByLabel('Session title').fill('Reviewed historical session');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('heading', { name: 'Reviewed historical session' })).toBeVisible();
+    await expect(page.getByText('Historical next steps', { exact: true })).toBeVisible();
+    await expect(page.getByText('Historical commit', { exact: false })).toBeVisible();
+    const session = await page.request.get(api + '/sessions/1');
+    expect((await session.json()).data).toMatchObject({ projectId: destination, nextSteps: 'Historical next steps', status: 'final',
+      githubContexts: [{ owner: 'fixture', name: 'legacy-review', branch: null, repositoryId: null }] });
+    expect(errors).toEqual([]);
+  });
+}
+
 test('writes a session, an insight with evidence, and a report manually', async ({ page }) => {
   const errors = observeErrors(page);
   await signIn(page, '/overview');
   const headers = await ownerHeaders(page);
   const projectId = await addProject(page, 'Manual writing ' + randomUUID().slice(0, 6), headers);
 
-  await page.getByRole('link', { name: 'Log a session', exact: true }).and(page.locator('.sidebar-action')).click();
+  await page.getByRole('link', { name: 'New Session', exact: true }).and(page.locator('.sidebar-action')).click();
   await expect(page).toHaveURL(/\/sessions\/new$/);
   await page.goto('/studio?projectId=' + projectId);
   await expect(page).toHaveURL(/\/sessions\/new\?projectId=\d+$/);
@@ -447,9 +619,10 @@ test('writes a session, an insight with evidence, and a report manually', async 
   const sessionTitle = 'Investigate request parsing';
   await page.getByLabel('Session title').fill(sessionTitle);
   const summary = page.getByLabel('Work summary', { exact: true });
-  await expect(summary).toHaveAccessibleDescription('Required for a final session. You can leave it blank when saving a draft.');
-  await page.getByRole('button', { name: 'Save session', exact: true }).click();
+  await expect(summary).toHaveAccessibleDescription('');
+  await page.getByRole('button', { name: 'Finalize session', exact: true }).click();
   await expect(page.getByText('Work summary is required.')).toBeVisible();
+  await expect(summary).toHaveAccessibleDescription('Work summary is required.');
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(page.getByText('Draft saved.')).toBeVisible();
   const sessions = await page.request.get(api + '/sessions?projectId=' + projectId);

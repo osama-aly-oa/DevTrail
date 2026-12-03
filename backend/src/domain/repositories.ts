@@ -1,10 +1,13 @@
 import pg from 'pg';
+import { createHash } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.ts';
 import type { DevelopmentSession, Project } from '../generated/prisma/client.ts';
 import type { Database } from '../database.ts';
 import { dateForDatabase } from './date.ts';
 import { HttpError } from '../middleware/error-handler.ts';
 import { containsText } from '../validation.ts';
+import type { GithubContext } from '../integrations/github-context.ts';
+import type { Acceptance, Ai } from './ai.ts';
 
 export interface Page {
   offset: number;
@@ -32,8 +35,13 @@ export function projectDto(row: Project) {
 }
 
 export function sessionDto(row: DevelopmentSession) {
+  const { clientRequestId: _requestId, createRequestDigest: _digest, workFocus: _legacyFocus, challengesNotes, generatedFields, ...fields } = row;
+  const lineage = generatedFields && typeof generatedFields === 'object' && !Array.isArray(generatedFields)
+    ? Object.fromEntries(Object.entries(generatedFields).filter(([key]) => key !== 'workFocus')) : undefined;
   return {
-    ...row,
+    ...fields,
+    challenges: challengesNotes,
+    ...(lineage && Object.keys(lineage).length ? { generatedFields: lineage } : {}),
     id: row.id.toString(),
     projectId: row.projectId.toString(),
     sessionDate: row.sessionDate.toISOString().slice(0, 10),
@@ -42,7 +50,17 @@ export function sessionDto(row: DevelopmentSession) {
   };
 }
 
-export function createProjectRepository(prisma: Database['prisma']) {
+export async function lockProjects(transaction: Prisma.TransactionClient, schema: string, projectIds: bigint[]) {
+  const ordered = [...new Set(projectIds)].sort((left, right) => left < right ? -1 : left === right ? 0 : 1);
+  const table = Prisma.raw(pg.escapeIdentifier(schema) + '."project"');
+  const locked = await transaction.$queryRaw<{ id: bigint }[]>`
+    SELECT id FROM ${table} WHERE id IN (${Prisma.join(ordered)}) ORDER BY id FOR UPDATE
+  `;
+  if (locked.length !== ordered.length) throw new HttpError(404, 'NOT_FOUND', 'Project not found.');
+}
+
+export function createProjectRepository(database: Database) {
+  const { prisma } = database;
   return {
     async list(page: Page & { q?: string; status?: string }) {
       const query = page.q && containsText(page.q);
@@ -57,33 +75,57 @@ export function createProjectRepository(prisma: Database['prisma']) {
     },
     get: (id: bigint) => prisma.project.findUniqueOrThrow({ where: { id } }),
     create: (data: Prisma.ProjectCreateInput) => prisma.project.create({ data }),
-    update: (id: bigint, data: Prisma.ProjectUpdateInput) => prisma.project.update({ where: { id }, data }),
+    update: (id: bigint, data: Prisma.ProjectUpdateInput) => prisma.$transaction(async tx => {
+      await lockProjects(tx, database.schema, [id]);
+      const current = await tx.project.findUniqueOrThrow({ where: { id }, select: { status: true } });
+      if (!['active', 'on_hold', 'completed'].includes(String(data.status ?? current.status))) {
+        throw new HttpError(400, 'INVALID_INPUT', 'Choose Active, On hold, or Completed before saving.');
+      }
+      return tx.project.update({ where: { id }, data });
+    }),
     delete: (id: bigint) => prisma.project.delete({ where: { id } }),
   };
 }
 
-export async function labelVariants(
-  database: Database, table: 'development_session' | 'challenge', column: 'technologies' | 'tags', label: string | undefined,
+async function labelVariants(
+  database: Database, column: 'technologies' | 'tags', label: string | undefined,
 ) {
   if (label === undefined) return undefined;
   const schema = pg.escapeIdentifier(database.schema);
   const { rows } = await database.pool.query<{ label: string }>(
-    `SELECT DISTINCT label FROM ${schema}.${table}, unnest(${column}) AS labels(label)
+    `SELECT DISTINCT label FROM ${schema}.development_session, unnest(${column}) AS labels(label)
       WHERE lower(label) = lower($1)`,
     [label.normalize('NFC')],
   );
   return { hasSome: rows.map(row => row.label) };
 }
 
-export function createDevelopmentSessionRepository(database: Database) {
+export function createDevelopmentSessionRepository(database: Database, githubContext: GithubContext, ai: Ai) {
   const { prisma } = database;
+  function validateFinal(status: unknown, title: unknown, workSummary: unknown) {
+    if (status === 'final' && (!title || !workSummary)) {
+      throw new HttpError(400, 'INVALID_INPUT', 'A finalized session requires a title and work summary.');
+    }
+  }
+  async function writeSession<T>(id: bigint, projectId: bigint | undefined, expectedRevision: number | undefined,
+    write: (tx: Prisma.TransactionClient, current: DevelopmentSession) => Promise<T>) {
+    return prisma.$transaction(async tx => {
+      const initial = await tx.developmentSession.findUniqueOrThrow({ where: { id }, select: { projectId: true } });
+      await lockProjects(tx, database.schema, [initial.projectId, projectId ?? initial.projectId]);
+      const current = await tx.developmentSession.findUniqueOrThrow({ where: { id } });
+      if (current.projectId !== initial.projectId || (expectedRevision !== undefined && current.revision !== expectedRevision)) {
+        throw new HttpError(409, 'STALE_SESSION', 'The session changed. Open the latest version and try again.');
+      }
+      return write(tx, current);
+    });
+  }
   return {
     async list(filters: SessionFilters) {
       const query = filters.q && containsText(filters.q);
       const direction = filters.sort === 'oldest' ? 'asc' : 'desc';
       const [technologies, tags] = await Promise.all([
-        labelVariants(database, 'development_session', 'technologies', filters.technology),
-        labelVariants(database, 'development_session', 'tags', filters.tag),
+        labelVariants(database, 'technologies', filters.technology),
+        labelVariants(database, 'tags', filters.tag),
       ]);
       const rows = await prisma.developmentSession.findMany({
         where: {
@@ -93,8 +135,9 @@ export function createDevelopmentSessionRepository(database: Database) {
           tags,
           categories: filters.category ? { has: filters.category } : undefined,
           OR: query ? [
-            { title: query }, { workSummary: query }, { workFocus: query }, { learningNotes: query },
+            { title: query }, { workSummary: query }, { learningNotes: query },
             { difficulties: query }, { solutions: query }, { nextSteps: query },
+            { technicalDecisions: query }, { challengesNotes: query },
           ] : undefined,
           sessionDate: {
             gte: filters.from && dateForDatabase(filters.from),
@@ -107,21 +150,68 @@ export function createDevelopmentSessionRepository(database: Database) {
       });
       return pageResult(rows, filters, sessionDto);
     },
-    get: (id: bigint) => prisma.developmentSession.findUniqueOrThrow({ where: { id } }),
-    create: (data: Prisma.DevelopmentSessionUncheckedCreateInput) => prisma.developmentSession.create({ data }),
-    update(id: bigint, data: Prisma.DevelopmentSessionUncheckedUpdateInput) {
-      if (typeof data.projectId !== 'bigint') return prisma.developmentSession.update({ where: { id }, data });
-      return prisma.$transaction(async transaction => {
-        const current = await transaction.developmentSession.findUniqueOrThrow({
-          where: { id }, select: { projectId: true },
-        });
-        if (current.projectId !== data.projectId) {
-          await transaction.githubSessionLink.deleteMany({ where: { sessionId: id } });
+    get: (id: bigint) => prisma.developmentSession.findUniqueOrThrow({ where: { id },
+      include: { githubContexts: { orderBy: { id: 'desc' }, include: { commits: { orderBy: { position: 'asc' } } } } } }),
+    async create(data: Prisma.DevelopmentSessionUncheckedCreateInput & { sessionDate: Date },
+      selection?: Parameters<GithubContext['prepare']>[1], acceptance: Acceptance = {}) {
+      validateFinal(data.status, data.title, data.workSummary);
+      const clientRequestId = data.clientRequestId;
+      const createRequestDigest = clientRequestId && createHash('sha256')
+        .update(JSON.stringify([data, selection, acceptance], (_, value: unknown) => typeof value === 'bigint' ? value.toString() : value))
+        .digest('hex');
+      const replay = (session: DevelopmentSession) => {
+        if (session.createRequestDigest !== createRequestDigest) {
+          throw new HttpError(409, 'REQUEST_REUSED', 'This request ID has already been used.');
         }
-        return transaction.developmentSession.update({ where: { id }, data });
-      }, { isolationLevel: 'Serializable' });
+        return { session, replayed: true };
+      };
+      try {
+        const existing = clientRequestId && await prisma.developmentSession.findUnique({ where: { clientRequestId } });
+        if (existing) return replay(existing);
+        const scope = await githubContext.prepare(BigInt(data.projectId), selection);
+        return await prisma.$transaction(async tx => {
+          const existing = clientRequestId && await tx.developmentSession.findUnique({ where: { clientRequestId } });
+          if (existing) return replay(existing);
+          await lockProjects(tx, database.schema, [BigInt(data.projectId)]);
+          const generatedFields = acceptance.generated || acceptance.declared
+            ? await ai.applyProvenance(tx, null, BigInt(data.projectId), data.sessionDate, data, acceptance) : undefined;
+          const session = await tx.developmentSession.create({ data: { ...data, createRequestDigest, generatedFields } });
+          await githubContext.save(tx, session.id, session.projectId, scope);
+          return { session, replayed: false };
+        });
+      } catch (error) {
+        if (clientRequestId && error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          const existing = await prisma.developmentSession.findUnique({ where: { clientRequestId } });
+          if (existing) return replay(existing);
+        }
+        throw error;
+      }
     },
-    delete: (id: bigint) => prisma.developmentSession.delete({ where: { id } }),
+    async update(id: bigint, data: Prisma.DevelopmentSessionUncheckedUpdateInput, expectedRevision?: number,
+      selection?: Parameters<GithubContext['prepare']>[1], acceptance: Acceptance = {}) {
+      const projectId = typeof data.projectId === 'bigint' ? data.projectId : undefined;
+      if ((selection !== undefined || acceptance.generated) && expectedRevision === undefined) {
+        throw new HttpError(400, 'INVALID_INPUT', 'The current session revision is required for this change.');
+      }
+      const target = selection ? (projectId ?? (await prisma.developmentSession.findUniqueOrThrow({
+        where: { id }, select: { projectId: true },
+      })).projectId) : undefined;
+      const scope = target !== undefined ? await githubContext.prepare(target, selection) : selection === null ? null : undefined;
+      return writeSession(id, projectId, expectedRevision, async (tx, current) => {
+        validateFinal(data.status ?? current.status, data.title === undefined ? current.title : data.title,
+          data.workSummary ?? current.workSummary);
+        if (projectId !== undefined && current.projectId !== projectId) {
+          await tx.githubSessionLink.deleteMany({ where: { sessionId: id } });
+        }
+        const generatedFields = current.generatedFields || acceptance.generated || acceptance.declared
+          ? await ai.applyProvenance(tx, current, projectId ?? current.projectId,
+            data.sessionDate instanceof Date ? data.sessionDate : current.sessionDate, data, acceptance) : undefined;
+        const session = await tx.developmentSession.update({ where: { id }, data: { ...data, generatedFields, revision: { increment: 1 } } });
+        await githubContext.save(tx, id, session.projectId, scope);
+        return session;
+      });
+    },
+    delete: (id: bigint) => writeSession(id, undefined, undefined, tx => tx.developmentSession.delete({ where: { id } })),
   };
 }
 
@@ -146,14 +236,16 @@ export async function domainOperation<T>(operation: () => PromiseLike<T>, resour
     }
     if (known.code === 'P2002' && action === 'write') {
       if (resource === 'project') throw new HttpError(409, 'PROJECT_NAME_TAKEN', 'A project already uses that name.');
-      if (resource === 'challenge') throw new HttpError(409, 'CHALLENGE_EXISTS', 'This project already has a challenge with that title.');
     }
     if (known.code === 'P2003') {
       if (action === 'write' && resource !== 'project') throw new HttpError(404, 'NOT_FOUND', 'Project not found.');
       if (resource === 'project' && action === 'delete') {
         const constraint = adapterCause?.constraint?.index;
         if (constraint === 'milestone_projectId_fkey' || constraint === 'challenge_projectId_fkey') {
-          throw new HttpError(409, 'PROJECT_HAS_GROWTH_RECORDS', 'Remove the project’s milestones and challenges before deleting it.');
+          throw new HttpError(409, 'PROJECT_HAS_GROWTH_RECORDS', 'This project has associated milestones or historical challenges.');
+        }
+        if (constraint && constraint !== 'development_session_projectId_fkey') {
+          throw new HttpError(409, 'PROJECT_HAS_HISTORY', 'This project has associated historical records.');
         }
         throw new HttpError(409, 'PROJECT_HAS_SESSIONS', 'A project with development sessions cannot be deleted.');
       }

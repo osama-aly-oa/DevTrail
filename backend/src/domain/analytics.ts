@@ -1,5 +1,6 @@
 import type { Database } from '../database.ts';
 import { dateForDatabase, shiftCalendarDate, startOfIstanbulDate, todayInIstanbul } from './date.ts';
+import { sessionReference } from './journey.ts';
 
 type Window = { from?: string; to?: string };
 type Filters = Window & { projectId?: bigint; technology?: string; category?: string };
@@ -81,6 +82,52 @@ export function streaks(dates: string[], today = todayInIstanbul()) {
   return { currentStreak, longestStreak };
 }
 
+export function overviewPeriod(filters: Window) {
+  const asOfDate = todayInIstanbul();
+  const from = filters.from ?? (filters.to ? null : shiftCalendarDate(asOfDate, -29));
+  const to = filters.to ?? (filters.from ? null : asOfDate);
+  return { from, to, asOfDate };
+}
+
+export async function getOverview(prisma: Database['prisma'], filters: Window & { projectId?: bigint }) {
+  const { projectId } = filters;
+  const { from, to, asOfDate } = overviewPeriod(filters);
+  const base = { status: 'final', projectId };
+  const where = { ...base, sessionDate: { gte: from ? dateForDatabase(from) : undefined, lte: to ? dateForDatabase(to) : undefined } };
+  return prisma.$transaction(async tx => {
+    const dates = await tx.developmentSession.groupBy({ by: ['sessionDate'], where: base });
+    const days = await tx.developmentSession.groupBy({
+      by: ['sessionDate'], where, _count: { _all: true, durationMinutes: true },
+      _sum: { durationMinutes: true }, orderBy: { sessionDate: 'asc' },
+    });
+    const projects = await tx.developmentSession.groupBy({
+      by: ['projectId'], where, _count: { projectId: true },
+      orderBy: [{ _count: { projectId: 'desc' } }, { projectId: 'asc' }],
+    });
+    const names = await tx.project.findMany({ where: { id: { in: projects.map(project => project.projectId) } },
+      select: { id: true, name: true } });
+    const namesById = new Map(names.map(project => [project.id, project.name]));
+    const recent = await tx.developmentSession.findMany({
+      where, take: 10, orderBy: [{ sessionDate: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, projectId: true, sessionDate: true, title: true, durationMinutes: true, workSummary: true },
+    });
+    const timedSessionCount = days.reduce((sum, item) => sum + item._count.durationMinutes, 0);
+    return {
+      scope: { projectId: projectId?.toString() ?? null, from, to, asOfDate },
+      totals: {
+        recordedMinutes: timedSessionCount ? days.reduce((sum, item) => sum + (item._sum.durationMinutes ?? 0), 0) : null,
+        timedSessionCount, finalizedSessionCount: days.reduce((sum, item) => sum + item._count._all, 0),
+        activeDays: days.length, activeProjects: projects.length, ...streaks(dates.map(item => dateText(item.sessionDate)), asOfDate),
+      },
+      days: days.map(item => ({ date: dateText(item.sessionDate), sessionCount: item._count._all })),
+      byProject: projects.map(item => ({ projectId: item.projectId.toString(), projectName: namesById.get(item.projectId),
+        sessionCount: item._count.projectId })),
+      recentSessions: recent.map(item => ({ ...sessionReference(item), projectName: namesById.get(item.projectId),
+        workSummaryExcerpt: Array.from(item.workSummary).slice(0, 220).join('') })),
+    };
+  }, { isolationLevel: 'RepeatableRead' });
+}
+
 function sessionTotals(sessions: SessionAggregate[]) {
   return {
     sessions: sessions.length,
@@ -96,16 +143,11 @@ export async function getAnalytics(prisma: Database['prisma'], filters: Filters)
     projectId: true, sessionDate: true, durationMinutes: true, technologies: true, categories: true, learningNotes: true,
   } as const;
   const scopedSessions = { projectId, status: 'final', categories: category ? { has: category } : undefined };
-  const [projects, allCurrent, allPrevious, resolved, milestones, github] = await prisma.$transaction([
+  const [projects, allCurrent, allPrevious, milestones, github] = await prisma.$transaction([
     prisma.project.findMany({ where: { id: projectId }, select: { id: true, name: true, status: true } }),
     prisma.developmentSession.findMany({ where: { ...scopedSessions, sessionDate: calendarWindow(filters) }, select }),
     prisma.developmentSession.findMany({
       where: { ...scopedSessions, sessionDate: prior ? calendarWindow(prior) : { lt: dateForDatabase('0001-01-01') } }, select,
-    }),
-    prisma.challenge.findMany({
-      where: {
-        projectId, status: 'resolved', resolvedDate: calendarWindow(filters),
-      }, select: { resolvedDate: true, technologies: true },
     }),
     prisma.milestone.findMany({
       where: { projectId }, select: { status: true, completedDate: true, targetDate: true },
@@ -143,7 +185,6 @@ export async function getAnalytics(prisma: Database['prisma'], filters: Filters)
     b.durationMinutes - a.durationMinutes || b.sessions - a.sessions || a.label.localeCompare(b.label),
   );
   const sortedDays = (map: Map<string, Day>) => [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
-  const challenges = resolved.filter(matchesTechnology);
   const plannedMilestones = milestones.filter(milestone => {
     const date = milestone.completedDate ?? milestone.targetDate;
     return date ? isInRange(date) : true;
@@ -153,7 +194,6 @@ export async function getAnalytics(prisma: Database['prisma'], filters: Filters)
       ...sessionTotals(sessions),
       activeProjects: projects.filter(project => project.status === 'active').length,
       completedProjects: projects.filter(project => project.status === 'completed').length,
-      challengesSolved: challenges.length,
       technologies: byTechnology.size - Number(byTechnology.has('')),
       ...streaks([...days.keys()]),
     },
@@ -163,7 +203,6 @@ export async function getAnalytics(prisma: Database['prisma'], filters: Filters)
     byProject: sortedAmounts(byProject),
     byTechnology: sortedAmounts(byTechnology),
     byCategory: sortedAmounts(byCategory),
-    challengeDays: countByDate(challenges.flatMap(challenge => challenge.resolvedDate ? [dateText(challenge.resolvedDate)] : [])),
     githubDays: countByDate(github.map(activity => todayInIstanbul(activity.occurredAt))),
     milestoneDays: countByDate(plannedMilestones.flatMap(milestone => milestone.completedDate ? [dateText(milestone.completedDate)] : [])),
     milestones: {

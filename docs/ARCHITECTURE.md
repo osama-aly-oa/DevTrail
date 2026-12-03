@@ -23,10 +23,20 @@ The Markdown renderer escapes content and validates supported link protocols. At
 
 ## External integrations
 
-**GitHub.** The client makes read-only requests to the official API using an optional server token. Bounded pagination, outbound timeouts, retry-after handling, and a database lease limit synchronized work. A successful transaction updates the repository status and upserts its activity. Failed refreshes preserve the last successful activity. Repo identity and external activity IDs are unique within their applicable scopes. Imported GitHub content remains untrusted. [GitHub pagination](https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api)
+**GitHub.** The server uses a fixed GitHub REST origin and bounded read requests. Multiple projects can bind the same repository ID. The session editor pins a branch head, scopes selected commits and retains saved provenance independently of the active binding. Explicit branch creation uses a separate write PAT and a durable request receipt. Legacy synchronization retains its lease and retry behavior.
+
+## Assisted documentation and insights
+
+The in-process Mock AI provider generates Studio proposals, Evolution stages, and insight previews from typed, bounded workspace evidence. Scoped authorization, proposal digests, and deterministic dates and durations remain in the domain services. Studio requires owner approval for proposals. Evolution checks source and result revisions before replacing saved stages. The separate GitHub integration handles discovery and writes. [Mock AI contract](../specs/003-development-journey-release/contracts/mock-ai.md)
+
+Private-evidence checks use stored repository visibility, the current binding where available, and per-field lineage. Older snapshots marked public may carry an incorrect classification even after the write-path fix. The release gate documents the remaining risk and the limits of the owner-only and in-process safeguards. [Historical GitHub evidence](ROADMAP.md#historical-github-evidence)
 
 ## Query and reporting design
 
+Knowledge Hub projects Learning Notes and Challenges into distinct entries identified by source session ID and content kind. PostgreSQL filters finalized records, counts entries and tags, and pages the ordered results in a repeatable-read transaction. React renders one bounded page and uses its saved content in the drawer. The protected route revalidates on entry and window focus. The database schema and session authoring paths are shared with the existing workspace. [Knowledge Hub plan](../specs/003-development-journey-release/plan.md#phase-06--knowledge-hub-implementation-plan)
+
 Analytics read a consistent snapshot of canonical records. Session time comes from recorded, finalized sessions. Projects with work can be compared without storing aggregate counters. When several technologies or categories share a session, minutes are split evenly within each breakdown and integer remainder minutes go to the earliest labels. Each matching label still counts that session. Learning activity derives from learning notes and the Learning category. Date-only and timestamp events group in the Istanbul calendar. Search uses bounded database queries.
+
+Overview uses scoped finalized counts and full-history streaks. Daily and Weekly Journey apply project and activity predicates before aggregation and cursor paging. Project Evolution projects current source evidence onto saved stages and keeps regeneration explicit. React Flow renders the shared canvas with the same geometry in the minimap. Historical standalone reflection and challenge rows stay in the original tables, with owner-only reads in existing detail and export workflows. [MVP plan](../specs/003-development-journey-release/plan.md#mvp-finalization-implementation-plan)
 
 Reports are stored as reviewed Markdown snapshots. The frontend renders the report and can download Markdown or hand its print layout to the browser for PDF. Settings export a JSON snapshot of workspace records and integration metadata. Binary attachments are available from their sessions. [Database design](DATABASE.md)

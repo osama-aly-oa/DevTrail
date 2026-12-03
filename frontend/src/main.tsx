@@ -20,13 +20,13 @@ import './experience.css';
 
 initializeTheme();
 
-const ChallengesPage = lazy(() => import('./features/growth/GrowthPages').then(module => ({ default: module.ChallengesPage })));
 const LearningPage = lazy(() => import('./features/growth/GrowthPages').then(module => ({ default: module.LearningPage })));
-const ReflectionPage = lazy(() => import('./features/growth/GrowthPages').then(module => ({ default: module.ReflectionPage })));
 const RoadmapPage = lazy(() => import('./features/growth/GrowthPages').then(module => ({ default: module.RoadmapPage })));
 const DocumentsPage = lazy(() => import('./features/tools/DocumentsPage').then(module => ({ default: module.DocumentsPage })));
 const GitHubPage = lazy(() => import('./features/tools/GitHubPage').then(module => ({ default: module.GitHubPage })));
 const ProjectPage = lazy(() => import('./features/projects/ProjectPage').then(module => ({ default: module.ProjectPage })));
+const JourneyPage = lazy(() => import('./features/journey/JourneyPage').then(module => ({ default: module.JourneyPage })));
+const KnowledgePage = lazy(() => import('./features/knowledge/KnowledgePage'));
 
 function LegacyStudioRedirect() {
   const { search } = useLocation();
@@ -47,6 +47,8 @@ createRoot(root).render(
               <Route index element={<Navigate to="/overview" replace />} />
               <Route path="/overview" element={<OverviewPage />} />
               <Route path="/timeline" element={<TimelinePage />} />
+              <Route path="/journey" element={<JourneyPage />} />
+              <Route path="/knowledge" element={<KnowledgePage />} />
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/projects/new" element={<NewProjectPage />} />
               <Route path="/projects/:projectId" element={<ProjectPage />} />
@@ -58,8 +60,6 @@ createRoot(root).render(
               <Route path="/studio" element={<LegacyStudioRedirect />} />
               <Route path="/roadmap" element={<RoadmapPage />} />
               <Route path="/learning" element={<LearningPage />} />
-              <Route path="/challenges" element={<ChallengesPage />} />
-              <Route path="/reflection" element={<ReflectionPage />} />
               <Route path="/analytics" element={<OverviewPage dedicated />} />
               <Route path="/insights" element={<DocumentsPage insights />} />
               <Route path="/reports" element={<DocumentsPage />} />

@@ -50,7 +50,9 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
   }
 
   const githubToken = env.GITHUB_TOKEN?.trim() || undefined;
-  return { port, database, sessionSecret, origin: origin.origin, secureCookies, trustedProxies, githubToken };
+  const githubBranchWriteToken = env.GITHUB_BRANCH_WRITE_TOKEN?.trim() || undefined;
+  return { port, database, sessionSecret, origin: origin.origin, secureCookies, trustedProxies, githubToken,
+    githubBranchWriteToken };
 }
 
 export type Config = ReturnType<typeof readConfig>;

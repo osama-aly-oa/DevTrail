@@ -84,6 +84,31 @@
 .v2-inline-link, .v2-summary-date { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
 .v2-inline-link svg, .v2-summary-date svg { flex: none; }
 .v2-option-field legend { margin-bottom: .45rem; color: var(--color-ink); font-size: .86rem; font-weight: 700; }
+.session-studio-layout { width: 100%; }
+.studio-review { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-areas: "title learning" "summary learning" "decisions challenges"; gap: 1rem; }
+.studio-title { grid-area: title; }
+.studio-workSummary { grid-area: summary; }
+.studio-technicalDecisions { grid-area: decisions; }
+.studio-learningNotes { grid-area: learning; }
+.studio-challenges { grid-area: challenges; }
+.studio-context, .studio-field, .v2-session-editor > details, .v2-session-editor > .form-actions {
+  min-width: 0;
+  padding: clamp(.85rem, 1.4vw, 1.25rem);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+}
+.studio-context.form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.studio-field > .field { height: 100%; }
+.studio-field textarea { flex-grow: 1; }
+.studio-field :is(input, textarea), .studio-context :is(input, select) { background: var(--color-panel); }
+.studio-field label, .studio-context label, .v2-session-editor > details > summary { font: 650 .76rem/1.5 var(--font-data); }
+.v2-session-editor > details > summary { cursor: pointer; }
+.v2-session-editor > details[open] > :not(summary) { margin-top: .75rem; }
+@media (max-width: 700px) {
+  .studio-review, .studio-context.form-grid { grid-template-columns: minmax(0, 1fr); }
+  .studio-review { grid-template-areas: "title" "summary" "decisions" "learning" "challenges"; }
+}
 .v2-option-chips input, .v2-source-picker input { accent-color: var(--color-accent); }
 .v2-session-filters { align-items: end; }
 .v2-session-filters .filter-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.6rem), 1fr)); }
@@ -194,8 +219,7 @@
 .v2-bar-row > span[aria-hidden] { height: .4rem; border-radius: 2rem; background: var(--color-line); }
 .v2-bar-row i { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); }
 .v2-bar-row strong { min-width: 2.3rem; text-align: end; }
-.v2-practice, .v2-practice-trend { display: grid; gap: .7rem; }
-.v2-practice-trend { max-width: 42rem; }
+.v2-practice { display: grid; gap: .7rem; }
 
 .v2-growth-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: .65rem; }
 .v2-growth-toolbar .field { flex: 1 1 9.5rem; max-width: 19rem; }

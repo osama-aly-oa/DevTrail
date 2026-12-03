@@ -10,7 +10,7 @@ import { externalUrl } from '../v2/format';
 const groups = {
   projects: { label: 'Projects', icon: FolderKanban },
   sessions: { label: 'Development sessions', icon: ListChecks },
-  learning: { label: 'Learning notes and goals', icon: BookOpen },
+  learning: { label: 'Learning notes', icon: BookOpen },
   technologies: { label: 'Technologies', icon: Code2 },
   challenges: { label: 'Challenges and solutions', icon: Target },
   milestones: { label: 'Milestones', icon: Flag },

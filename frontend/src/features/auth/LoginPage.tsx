@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { signIn } from '../../app/api';
 import { authActions, useAppDispatch } from '../../app/store';
@@ -13,6 +13,8 @@ export function LoginPage({ expired }: { expired: boolean }) {
   const [errors, setErrors] = useState<{ username?: string; password?: string }>({});
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => { document.title = 'Sign in · DevTrail'; }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -1,17 +1,26 @@
 import { z } from 'zod';
 import { HttpError } from '../middleware/error-handler.ts';
+import { boundedJson } from './bounded-response.ts';
 
 export const repositoryOwner = z.string().trim().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/);
 export const repositoryName = z.string().trim().regex(/^[A-Za-z0-9_.-]{1,100}$/)
   .refine(value => value !== '.' && value !== '..');
 
 const info = z.object({
+  id: z.union([z.number().int().positive().max(Number.MAX_SAFE_INTEGER), z.string().regex(/^[1-9]\d{0,18}$/)])
+    .transform(BigInt).refine(value => value <= 9223372036854775807n),
   name: repositoryName,
   owner: z.object({ login: repositoryOwner }),
   default_branch: z.string(),
   description: z.string().nullable(),
   private: z.boolean(),
 });
+
+export const sha = z.string().regex(/^[0-9a-f]{40}$/);
+export const branchName = z.string().min(1).max(255).refine(value =>
+  !/^[-/]|[/\.]$|[\u0000-\u0020\u007f~^:?*\[\\]|\.\.|@\{/.test(value) &&
+  value !== '@' && value.split('/').every(part => part && !part.startsWith('.') && !part.endsWith('.lock')));
+const branch = z.object({ name: branchName, commit: z.object({ sha }) });
 
 const person = z.object({ login: z.string() }).nullish();
 const githubTimestamp = z.iso.datetime({ offset: true }).transform(value => new Date(value));
@@ -32,7 +41,7 @@ const pulls = z.array(z.object({
 })).max(30);
 
 type Coordinates = { owner: string; name: string };
-export type RepositoryMetadata = Coordinates & { defaultBranch: string; description: string | null; isPrivate: boolean };
+export type RepositoryMetadata = Coordinates & { repositoryId: bigint; defaultBranch: string; description: string | null; isPrivate: boolean };
 export type ImportedActivity = {
   kind: 'commit' | 'pull_request'; externalId: string; title: string; url: string;
   author: string | null; occurredAt: Date; details: string | null;
@@ -67,29 +76,44 @@ function upstreamData<T>(schema: z.ZodType<T>, value: unknown) {
   return result.data;
 }
 
-export function createGithubClient(token: string | undefined, fetcher = fetch) {
+export function createGithubClient(token: string | undefined, fetcher = fetch, writeToken?: string) {
   let rateLimitedUntil = 0;
 
-  async function get(path: string, signal: AbortSignal, emptyRepository = false) {
+  async function get(path: string, callerSignal: AbortSignal, emptyRepository = false, write?: { ref: string; sha: string }) {
     const now = Date.now();
     if (rateLimitedUntil > now) throw new GithubRateLimitError(Math.ceil((rateLimitedUntil - now) / 1_000));
+    const signal = write ? callerSignal : AbortSignal.any([callerSignal, AbortSignal.timeout(5_000)]);
     let response: Response;
     let body: unknown;
+    const origin = 'https://api.github.com';
+    const url = new URL(path, origin);
+    const credential = write ? writeToken : token;
+    const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10',
+      'User-Agent': 'DevTrail/2', ...(credential ? { Authorization: `Bearer ${credential}` } : {}) };
+    if (url.origin !== origin || url.username || url.password) throw new HttpError(502, 'GITHUB_INVALID_DATA', 'Invalid GitHub destination.');
     try {
-      response = await fetcher(new URL(path, 'https://api.github.com'), {
-        signal, redirect: 'error',
-        headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10',
-          'User-Agent': 'DevTrail/2', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      response = await fetcher(url, {
+        signal, redirect: 'manual', headers: write ? { ...headers, 'Content-Type': 'application/json' } : headers,
+        ...(write ? { method: 'POST', body: JSON.stringify(write) } : {}),
       });
+      if (!write && [301, 302, 307, 308].includes(response.status)) {
+        const moved = new URL(response.headers.get('Location') ?? '', url);
+        await response.body?.cancel();
+        if (moved.origin !== origin || moved.username || moved.password || moved.search !== url.search ||
+          !/^\/(?:repositories\/\d+|repos\/[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+)(?:\/(?:branches|commits|pulls)(?:\/[A-Za-z0-9_.%-]+)?)?$/.test(moved.pathname)) {
+          throw new Error('Invalid GitHub redirect.');
+        }
+        response = await fetcher(moved, { signal, redirect: 'error', headers });
+      }
       if (response.ok || response.status === 403 || (emptyRepository && response.status === 409)) {
-        body = await response.json().catch((error: unknown) => {
+        body = await boundedJson(response, 2 * 1024 * 1024).catch((error: unknown) => {
           if (response.ok || signal.aborted) throw error;
           return undefined;
         }) as unknown;
       } else {
         void response.body?.cancel().catch(() => {});
       }
-    } catch {
+    } catch (error) {
       if (signal.aborted) throw new HttpError(504, 'GITHUB_TIMEOUT', 'The GitHub request timed out. Try again.');
       throw new HttpError(502, 'GITHUB_UNAVAILABLE', 'DevTrail could not reach GitHub. Try again later.');
     }
@@ -107,6 +131,12 @@ export function createGithubClient(token: string | undefined, fetcher = fetch) {
     if (response.status === 409 && emptyRepository && /^Git Repository is empty\.?$/i.test(message)) {
       return { body: [], hasNext: false };
     }
+    if (write && [401, 403, 404].includes(response.status)) {
+      throw new HttpError(403, 'GITHUB_WRITE_UNAVAILABLE', 'GitHub did not authorize branch creation.');
+    }
+    if (write && [409, 422].includes(response.status)) {
+      throw new HttpError(409, 'GITHUB_BRANCH_CONFLICT', 'GitHub rejected the requested reference.');
+    }
     if (response.status === 404) {
       throw new HttpError(404, 'GITHUB_REPOSITORY_UNAVAILABLE', 'GitHub could not find the repository or the server lacks access to it.');
     }
@@ -114,14 +144,48 @@ export function createGithubClient(token: string | undefined, fetcher = fetch) {
       throw new HttpError(502, 'GITHUB_ACCESS_DENIED', 'GitHub denied access. Check the server token and repository permissions.');
     }
     if (!response.ok) throw new HttpError(502, 'GITHUB_REQUEST_FAILED', 'GitHub could not complete the request.');
-    return { body, hasNext: /<[^>]+>;\s*rel="next"/i.test(response.headers.get('Link') ?? '') };
+    if (write && response.status !== 201) throw new HttpError(502, 'GITHUB_INVALID_DATA', 'GitHub did not confirm creation.');
+    const next = /<([^>]+)>;\s*rel="next"/i.exec(response.headers.get('Link') ?? '')?.[1];
+    const nextUrl = next && URL.canParse(next, url) ? new URL(next, url) : null;
+    return { body, hasNext: Boolean(nextUrl?.origin === origin && !nextUrl.username && !nextUrl.password) };
   }
 
-  async function metadata(coordinates: Coordinates, signal: AbortSignal): Promise<RepositoryMetadata> {
-    const { body } = await get(gitPath(coordinates), signal);
+  async function metadata(coordinates: Coordinates | bigint, signal: AbortSignal): Promise<RepositoryMetadata> {
+    const { body } = await get(typeof coordinates === 'bigint' ? '/repositories/' + coordinates : gitPath(coordinates), signal);
     const repo = upstreamData(info, body);
-    return { owner: repo.owner.login, name: repo.name, defaultBranch: cleanText(repo.default_branch, 255),
+    return { repositoryId: repo.id, owner: repo.owner.login, name: repo.name, defaultBranch: cleanText(repo.default_branch, 255),
       description: repo.description && cleanText(repo.description, 1_000), isPrivate: repo.private };
+  }
+
+  async function branches(repo: Coordinates, page: number, signal: AbortSignal) {
+    const result = await get(`${gitPath(repo)}/branches?per_page=30&page=${page}`, signal, true);
+    return { items: upstreamData(z.array(branch).max(30), result.body).map(item => ({ name: item.name, headSha: item.commit.sha })),
+      hasMore: result.hasNext };
+  }
+
+  async function head(repo: Coordinates, name: string, signal: AbortSignal) {
+    const result = await get(gitPath(repo) + '/branches/' + encodeURIComponent(name), signal);
+    const item = upstreamData(branch, result.body);
+    if (item.name !== name) throw new HttpError(502, 'GITHUB_INVALID_DATA', 'GitHub returned an unexpected branch.');
+    return item.commit.sha;
+  }
+
+  async function branchCommits(repo: Coordinates, headSha: string, page: number, signal: AbortSignal) {
+    const result = await get(`${gitPath(repo)}/commits?sha=${headSha}&per_page=30&page=${page}`, signal, true);
+    return { items: upstreamData(commits, result.body).filter(item => sha.safeParse(item.sha).success).map(item => ({
+      sha: item.sha, subject: cleanText(item.commit.message.split(/\r?\n/, 1)[0], 240) || item.sha.slice(0, 7),
+      authoredAt: item.commit.committer.date.toISOString(),
+    })), hasMore: result.hasNext };
+  }
+
+  async function createBranch(repo: Coordinates, name: string, startSha: string, signal: AbortSignal) {
+    if (!writeToken) throw new HttpError(403, 'GITHUB_WRITE_UNAVAILABLE', 'Branch creation is disabled.');
+    const ref = 'refs/heads/' + branchName.parse(name);
+    const { body } = await get(gitPath(repo) + '/git/refs', signal, false, { ref, sha: sha.parse(startSha) });
+    const confirmed = upstreamData(z.object({ ref: z.string(), object: z.object({ sha }) }), body);
+    if (confirmed.ref !== ref || confirmed.object.sha !== startSha) {
+      throw new HttpError(502, 'GITHUB_INVALID_DATA', 'GitHub did not confirm the expected branch.');
+    }
   }
 
   async function recent<T>(path: string, schema: z.ZodType<T[]>, signal: AbortSignal, emptyRepository = false) {
@@ -158,5 +222,5 @@ export function createGithubClient(token: string | undefined, fetcher = fetch) {
     return { activity: [...unique.values()], truncated: foundCommits.hasNext || foundPulls.hasNext };
   }
 
-  return { metadata, activity };
+  return { metadata, activity, branches, head, branchCommits, createBranch };
 }

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Folder, Plus, Search } from 'lucide-react';
+import { ArrowUpRight, Folder, Plus, Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { displayTimestamp, pageOffset } from '../../shared/domain';
 import { Empty, Failure, Field, Loading, Notice, PageHeader, Pagination } from '../../shared/ui';
@@ -7,6 +7,7 @@ import { useResource } from '../../shared/useResource';
 import { getProjects, projectStatuses } from './api';
 import type { ProjectStatus } from './api';
 import '../v2/features.css';
+import './projects.css';
 
 function projectFilters(q: string, status: string, offset = 0) {
   const next = new URLSearchParams();
@@ -63,17 +64,20 @@ export function ProjectsPage() {
             <ul className="project-grid">
               {result.data.data.map(project => (
                 <li className="project-card" key={project.id}>
-                  <span className="resource-icon"><Folder aria-hidden="true" size={22} /></span>
-                  <h2><Link to={'/projects/' + project.id}>{project.name}</Link></h2>
-                  {project.status && <span className={'v2-chip' + (project.status === 'completed' ? ' v2-chip-positive' : '')}>
-                    {projectStatuses[project.status]}
-                  </span>}
-                  {project.description && <p className="card-preview">{project.description}</p>}
+                  <div className="project-card-top">
+                    <span className="resource-icon"><Folder aria-hidden="true" size={22} /></span>
+                    {project.status && <span className="project-status" data-status={project.status}>{projectStatuses[project.status]}</span>}
+                  </div>
+                  <h2><Link to={'/projects/' + project.id} dir="auto">{project.name}</Link></h2>
+                  {project.description && <p className="card-preview" dir="auto">{project.description}</p>}
                   {Boolean(project.technologies?.length) && <div className="v2-chips">
                     {project.technologies?.slice(0, 4).map(technology => <span className="v2-chip" key={technology}>{technology}</span>)}
                     {(project.technologies?.length ?? 0) > 4 && <span className="v2-chip">+{project.technologies!.length - 4}</span>}
                   </div>}
-                  <span className="project-meta">Created <time dateTime={project.createdAt}>{displayTimestamp(project.createdAt)}</time></span>
+                  <div className="project-card-footer">
+                    <span className="project-meta">Updated <time dateTime={project.updatedAt}>{displayTimestamp(project.updatedAt)}</time></span>
+                    <ArrowUpRight aria-hidden="true" size={16} />
+                  </div>
                 </li>
               ))}
             </ul>

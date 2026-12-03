@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../../shared/api';
 import { isId } from '../../shared/domain';
@@ -19,13 +19,19 @@ function SessionForm({ projects, session, initialProject }: {
   const [draft, setDraft] = useState(() => makeSessionDraft(session, projectId));
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
+  const createRequest = useRef<{ payload: string; key: string } | null>(null);
   const returnUrl = session ? '/sessions/' + session.id : projectId ? '/projects/' + projectId : '/sessions';
 
   async function save(data: SessionInput) {
     setBusy(true);
     setFailure('');
     try {
-      const saved = await saveSession(data, session?.id);
+      if (!session) {
+        const payload = JSON.stringify(data);
+        if (createRequest.current?.payload !== payload) createRequest.current = { payload, key: crypto.randomUUID() };
+        data = { ...data, clientRequestId: createRequest.current.key };
+      }
+      const saved = await saveSession(data, session);
       void navigate('/sessions/' + saved.id, {
         replace: true, state: { notice: data.status === 'draft' ? 'Draft saved.' : session ? 'Session updated.' : 'Session recorded.' },
       });
@@ -36,9 +42,11 @@ function SessionForm({ projects, session, initialProject }: {
     }
   }
 
-  return <div className="surface form-panel">
+  return <div className="session-studio-layout">
     <SessionEditor projects={projects} draft={draft} onEdit={setDraft} onSave={data => void save(data)}
-      busy={busy} error={failure} editing={Boolean(session)} returnUrl={returnUrl} />
+      busy={busy} error={failure} finalized={session?.status === 'final'} sessionId={session?.id}
+      revision={session?.revision} returnUrl={returnUrl}
+      savedContext={session?.githubContexts?.find(context => !context.archivedAt) ?? session?.githubContexts?.[0]} />
   </div>;
 }
 
@@ -58,8 +66,8 @@ export function NewSessionPage() {
   const [search] = useSearchParams();
   const initialProject = search.get('projectId') ?? undefined;
   return <>
-    <PageHeader title="Log a session" description="Record your work, decisions, and what you learned."
-      overline={<Link className="back-link" to="/sessions">Sessions</Link>} />
+    <div className="studio-reference-heading"><PageHeader title="AI-Assisted Session Studio"
+      overline={<Link className="back-link design-eyebrow" to="/sessions">Studio / New session</Link>} /></div>
     <SessionFormWithProjects key={initialProject} initialProject={initialProject} />
   </>;
 }
@@ -73,7 +81,8 @@ export function EditSessionPage() {
   const { result, retry } = useResource(load);
 
   return <>
-    <PageHeader title="Edit session" overline={<Link className="back-link" to="/sessions">Sessions</Link>} />
+    <div className="studio-reference-heading"><PageHeader title="AI-Assisted Session Studio"
+      overline={<Link className="back-link design-eyebrow" to="/sessions">Studio / Session {sessionId}</Link>} /></div>
     {result.status === 'loading' && <Loading>Loading session…</Loading>}
     {result.status === 'error' && <Failure message={result.error.message}
       retry={result.error.status === 404 ? undefined : retry} />}
