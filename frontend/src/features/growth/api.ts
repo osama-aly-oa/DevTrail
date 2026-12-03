@@ -3,11 +3,7 @@ import type { Page, Resource } from '../../shared/api';
 import { maxOffset } from '../../shared/domain';
 
 export const progressLabels = { planned: 'Planned', active: 'In progress', completed: 'Completed' } as const;
-export const challengeLabels = { open: 'Open', in_progress: 'Investigating', resolved: 'Resolved' } as const;
-export const understandingLabels = { exploring: 'Exploring', practicing: 'Practicing', comfortable: 'Comfortable' } as const;
 export type ProgressStatus = keyof typeof progressLabels;
-export type ChallengeStatus = keyof typeof challengeLabels;
-export type Understanding = keyof typeof understandingLabels;
 
 type RecordMeta = { id: string; createdAt: string; updatedAt: string };
 
@@ -15,26 +11,11 @@ export type MilestoneInput = {
   projectId: string; title: string; description: string | null; targetDate: string | null;
   status: ProgressStatus; completedDate: string | null; criteria: string | null; sessionIds: string[];
 };
-export type ChallengeInput = {
-  projectId: string; title: string; description: string; rootCause: string | null; investigation: string | null;
-  solution: string | null; lessons: string | null; status: ChallengeStatus; resolvedDate: string | null;
-  technologies: string[]; tags: string[]; references: string[]; sessionIds: string[];
-};
-export type LearningGoalInput = {
-  projectId: string | null; technology: string; title: string; notes: string | null; evidence: string[];
-  understanding: Understanding | null; status: ProgressStatus; targetDate: string | null; sessionIds: string[];
-};
-export type ReflectionInput = {
-  question: string; answer: string; feedback: string | null; projectId: string | null; sessionIds: string[];
-};
 export type Milestone = MilestoneInput & RecordMeta;
-export type Challenge = ChallengeInput & RecordMeta;
-export type LearningGoal = LearningGoalInput & RecordMeta;
-export type Reflection = ReflectionInput & RecordMeta;
 
-export type GrowthRecord = Milestone | Challenge | LearningGoal | Reflection;
-export type GrowthResource = 'milestones' | 'challenges' | 'learning-goals' | 'reflections';
-export type GrowthFilters = { q?: string; projectId?: string; status?: string; technology?: string };
+export type GrowthRecord = Milestone;
+export type GrowthResource = 'milestones';
+export type GrowthFilters = { q?: string; projectId?: string; status?: string };
 
 export function listGrowth<T extends GrowthRecord>(
   resource: GrowthResource, signal: AbortSignal, filters: GrowthFilters = {}, offset = 0, limit = 20,

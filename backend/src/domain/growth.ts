@@ -1,6 +1,8 @@
 import type { RequestHandler, Router } from 'express';
+import pg from 'pg';
 import { z } from 'zod';
 import type { Database } from '../database.ts';
+import { Prisma } from '../generated/prisma/client.ts';
 import { HttpError } from '../middleware/error-handler.ts';
 import { rejectBody } from '../middleware/security.ts';
 import {
@@ -8,7 +10,7 @@ import {
   optionalText, pageFields, parse, requiredText,
 } from '../validation.ts';
 import { dateForDatabase, sessionDateForWrite, shiftCalendarDate, startOfIstanbulDate, todayInIstanbul } from './date.ts';
-import { domainOperation, labelVariants, pageResult } from './repositories.ts';
+import { domainOperation, pageResult } from './repositories.ts';
 
 export interface DomainMiddleware {
   read: RequestHandler[];
@@ -18,7 +20,6 @@ export interface DomainMiddleware {
 
 const optionalDate = calendarDate.nullable().optional();
 const progress = z.enum(['planned', 'active', 'completed']);
-const challengeStatus = z.enum(['open', 'in_progress', 'resolved']);
 const reportKind = z.enum(['daily', 'weekly', 'monthly', 'project', 'learning', 'challenges', 'retrospective']);
 const commonFields = { title: requiredText(160), projectId: id.nullable().optional() };
 const related = { sessionIds: linkedSessionIds.optional() };
@@ -26,11 +27,6 @@ const notes = optionalText(5_000).optional();
 const milestone = z.strictObject({
   ...commonFields, projectId: id, description: notes, targetDate: optionalDate, completedDate: optionalDate,
   criteria: notes, status: progress.optional(), ...related,
-});
-const challenge = z.strictObject({
-  ...commonFields, projectId: id, description: requiredText(5_000), rootCause: notes, investigation: notes,
-  solution: notes, lessons: notes, status: challengeStatus.optional(), resolvedDate: optionalDate,
-  technologies: labels.optional(), tags: labels.optional(), references: links.optional(), ...related,
 });
 const goal = z.strictObject({
   ...commonFields, technology: requiredText(80), notes, evidence: links.optional(),
@@ -42,10 +38,6 @@ const report = z.strictObject({
 });
 const insight = z.strictObject({
   ...commonFields, kind: requiredText(80), content: requiredText(30_000), ...related,
-});
-const reflection = z.strictObject({
-  projectId: id.nullable().optional(), question: requiredText(5_000), answer: requiredText(8_000),
-  feedback: optionalText(8_000).optional(), ...related,
 });
 
 const listInput = z.strictObject({
@@ -114,6 +106,36 @@ function linked(id?: bigint) {
   return id ? { some: { id } } : undefined;
 }
 
+const historicalEvidenceQuery = z.strictObject({ ...pageFields, kind: z.enum(['reflection', 'challenge']).optional(),
+  projectId: id.optional(), sessionId: id.optional() });
+
+async function historicalEvidence(database: Database, filters: z.infer<typeof historicalEvidenceQuery>) {
+  const schema = Prisma.raw(pg.escapeIdentifier(database.schema));
+  const project = filters.projectId === undefined ? Prisma.empty : Prisma.sql`AND r."projectId" = ${filters.projectId}`;
+  const reflections = filters.sessionId === undefined ? Prisma.empty : Prisma.sql`AND EXISTS (
+    SELECT 1 FROM ${schema}."_ReflectionSessions" WHERE "A" = ${filters.sessionId} AND "B" = r.id)`;
+  const challenges = filters.sessionId === undefined ? Prisma.empty : Prisma.sql`AND EXISTS (
+    SELECT 1 FROM ${schema}."_ChallengeSessions" WHERE "B" = ${filters.sessionId} AND "A" = r.id)`;
+  return database.prisma.$transaction(async tx => {
+    const keys = await tx.$queryRaw<{ id: bigint; kind: 'reflection' | 'challenge' }[]>`
+      SELECT id, kind FROM (
+        SELECT r.id, r."createdAt", 'reflection' AS kind FROM ${schema}.reflection r
+        WHERE ${filters.kind !== 'challenge'} ${project} ${reflections}
+        UNION ALL
+        SELECT r.id, r."createdAt", 'challenge' AS kind FROM ${schema}.challenge r
+        WHERE ${filters.kind !== 'reflection'} ${project} ${challenges}
+      ) archived ORDER BY "createdAt" DESC, kind, id DESC LIMIT ${filters.limit + 1} OFFSET ${filters.offset}
+    `;
+    const ids = (kind: 'reflection' | 'challenge') => keys.filter(key => key.kind === kind).map(key => key.id);
+    const [reflectionRows, challengeRows] = await Promise.all([
+      tx.reflection.findMany({ where: { id: { in: ids('reflection') } }, include: withSessions }),
+      tx.challenge.findMany({ where: { id: { in: ids('challenge') } }, include: withSessions }),
+    ]);
+    const rows = { reflection: new Map(reflectionRows.map(row => [row.id, row])), challenge: new Map(challengeRows.map(row => [row.id, row])) };
+    return pageResult(keys, filters, ({ kind, id }) => ({ ...growthDto(rows[kind].get(id)!), recordKind: kind }));
+  }, { isolationLevel: 'RepeatableRead' });
+}
+
 interface Resource<Create, Update> {
   route: string;
   name: string;
@@ -161,6 +183,10 @@ function mountResource<Create, Update>(router: Router, { read, write, writeJson 
 
 export function mountGrowth(router: Router, database: Database, middleware: DomainMiddleware) {
   const { prisma } = database;
+  router.get('/historical-session-evidence', ...middleware.read, async (request, response) => {
+    const filters = parse(historicalEvidenceQuery, request.query, 'query');
+    response.json(await historicalEvidence(database, filters));
+  });
   mountResource(router, middleware, {
     route: 'milestones', name: 'milestone', create: milestone, update: partial(milestone),
     list: filters => prisma.milestone.findMany({
@@ -195,36 +221,6 @@ export function mountGrowth(router: Router, database: Database, middleware: Doma
       });
     }, { isolationLevel: 'Serializable' }),
     remove: id => prisma.milestone.delete({ where: { id } }),
-  });
-
-  mountResource(router, middleware, {
-    route: 'challenges', name: 'challenge', create: challenge, update: partial(challenge),
-    list: async filters => prisma.challenge.findMany({
-      ...paging(filters), include: withSessions,
-      where: {
-        projectId: filters.projectId, status: filters.status, sessions: linked(filters.sessionId),
-        technologies: await labelVariants(database, 'challenge', 'technologies', filters.technology),
-        OR: matches(filters.q, 'title', 'description', 'rootCause', 'investigation', 'solution', 'lessons'),
-        AND: dateRange(filters) ? [{
-          OR: [{ resolvedDate: dateRange(filters) }, { resolvedDate: null, createdAt: dateRange(filters, true) }],
-        }] : undefined,
-      },
-    }),
-    add: ({ sessionIds, resolvedDate, ...data }) => prisma.challenge.create({
-      data: { ...data, resolvedDate: milestoneDate(data.status, resolvedDate, 'resolved'), sessions: sessionConnect(sessionIds) },
-      include: withSessions,
-    }),
-    get: id => prisma.challenge.findUniqueOrThrow({ where: { id }, include: withSessions }),
-    edit: (id, { sessionIds, resolvedDate, ...data }) => prisma.$transaction(async tx => {
-      const current = data.status === 'resolved' && await tx.challenge.findUniqueOrThrow({ where: { id }, select: { resolvedDate: true } });
-      return tx.challenge.update({
-        where: { id }, data: {
-          ...data, resolvedDate: milestoneDate(data.status, resolvedDate, 'resolved', current ? current.resolvedDate : null),
-          sessions: sessionReplace(sessionIds),
-        }, include: withSessions,
-      });
-    }, { isolationLevel: 'Serializable' }),
-    remove: id => prisma.challenge.delete({ where: { id } }),
   });
 
   mountResource(router, middleware, {
@@ -276,23 +272,5 @@ export function mountGrowth(router: Router, database: Database, middleware: Doma
       where: { id }, data: { ...data, sessions: sessionReplace(sessionIds) }, include: withSessions,
     }),
     remove: id => prisma.insight.delete({ where: { id } }),
-  });
-
-  mountResource(router, middleware, {
-    route: 'reflections', name: 'reflection', create: reflection, update: partial(reflection),
-    list: filters => prisma.reflection.findMany({
-      ...paging(filters), include: withSessions, where: {
-        projectId: filters.projectId, sessions: linked(filters.sessionId),
-        createdAt: dateRange(filters, true), OR: matches(filters.q, 'question', 'answer', 'feedback'),
-      },
-    }),
-    add: ({ sessionIds, ...data }) => prisma.reflection.create({
-      data: { ...data, sessions: sessionConnect(sessionIds) }, include: withSessions,
-    }),
-    get: id => prisma.reflection.findUniqueOrThrow({ where: { id }, include: withSessions }),
-    edit: (id, { sessionIds, ...data }) => prisma.reflection.update({
-      where: { id }, data: { ...data, sessions: sessionReplace(sessionIds) }, include: withSessions,
-    }),
-    remove: id => prisma.reflection.delete({ where: { id } }),
   });
 }

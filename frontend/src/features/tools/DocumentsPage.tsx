@@ -3,11 +3,11 @@ import { ArrowRight, Download, FileText, Printer, Trash2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../app/api';
 import type { Resource } from '../../shared/api';
-import { isCalendarDate, isId } from '../../shared/domain';
+import { isCalendarDate, isId, todayInIstanbul } from '../../shared/domain';
 import { ConfirmDelete, Empty, Failure, Field, Loading, PageHeader } from '../../shared/ui';
 import { useResource } from '../../shared/useResource';
-import { dateRange, formatDuration, listAll } from '../overview/data';
-import type { ChallengeRecord, MilestoneRecord, ProjectRecord, SessionRecord } from '../overview/data';
+import { dateRange, formatDuration, getInsightPreview, listAll } from '../overview/data';
+import type { MilestoneRecord, ProjectRecord, SessionRecord } from '../overview/data';
 import { SessionSelection } from '../growth/GrowthEditor';
 import { failureMessage } from '../v2/format';
 import { Markdown } from '../v2/Markdown';
@@ -30,7 +30,7 @@ type RecordItem = {
 const documentLimit = 30_000;
 
 function reportText(kind: string, from: string, to: string, sessions: SessionRecord[], project?: ProjectRecord,
-  challenges: ChallengeRecord[] = [], milestones: MilestoneRecord[] = []) {
+  milestones: MilestoneRecord[] = []) {
   const total = sessions.reduce((sum, session) => sum + (session.durationMinutes ?? 0), 0);
   const technologies = [...new Set(sessions.flatMap(session => session.technologies))];
   const items = [
@@ -55,9 +55,12 @@ function reportText(kind: string, from: string, to: string, sessions: SessionRec
     if (!entries.length) items.push('No matching notes in this date range.');
   }
   if (['challenges', 'project', 'retrospective'].includes(kind)) {
-    items.push('## Technical challenges', ...challenges.map(item =>
-      '### ' + item.title + '\n' + item.status.replaceAll('_', ' ') + '\n\n' + item.description +
-      (item.solution ? '\n\n**Solution:** ' + item.solution : '')));
+    const challenges = sessions.flatMap(session => {
+      const notes = [...new Set([session.challenges?.trim(), session.difficulties?.trim()].filter(Boolean))];
+      return notes.length ? ['### ' + (session.title ?? 'Session ' + session.id) + '\n' + session.sessionDate + ' · Session '
+        + session.id + '\n\n' + notes.join('\n\n')] : [];
+    });
+    items.push('## Technical challenges', ...challenges);
     if (!challenges.length) items.push('No matching challenges in this date range.');
   }
   if (['project', 'retrospective'].includes(kind)) {
@@ -95,6 +98,11 @@ function DocumentStudio({ insights, url, projects, initialProjectId, onSaved }: 
   const [builtScope, setBuiltScope] = useState<{ kind: string; projectId: string; from: string; to: string }>();
   const [busy, setBusy] = useState<'sources' | 'save'>();
   const [error, setError] = useState('');
+  const preview = useResource(useCallback((signal: AbortSignal) => insights
+    ? getInsightPreview({ projectId: projectId || undefined, to: projectId ? todayInIstanbul() : undefined }, signal)
+    : Promise.resolve(null), [insights, projectId]));
+  const recommendation = preview.result.status === 'ready' && preview.result.data
+    ? [preview.result.data.observation, 'Mock AI suggestion · ' + preview.result.data.recommendation].filter(Boolean).join('\n\n') : undefined;
   const project = projects.find(item => item.id === projectId);
   const datesValid = isCalendarDate(range.from) && isCalendarDate(range.to) && range.from <= range.to;
   const projectRequired = kind === 'project' || kind === 'retrospective';
@@ -106,14 +114,13 @@ function DocumentStudio({ insights, url, projects, initialProjectId, onSaved }: 
     setBusy('sources');
     try {
       const scope = { ...range, projectId: projectId || undefined };
-      const [sessions, challenges, milestones] = await Promise.all([
+      const [sessions, milestones] = await Promise.all([
         listAll<SessionRecord>('/sessions', undefined, { ...scope, status: 'final' }),
-        ['challenges', 'project', 'retrospective'].includes(kind) ? listAll<ChallengeRecord>('/challenges', undefined, scope) : [],
         ['project', 'retrospective'].includes(kind) ? listAll<MilestoneRecord>('/milestones', undefined, scope) : [],
       ]);
       const reportTitle = reports[kind as keyof typeof reports] + (project ? ' · ' + project.name : '');
       setTitle(reportTitle.slice(0, 160));
-      setContent(reportText(kind, range.from, range.to, sessions, project, challenges, milestones));
+      setContent(reportText(kind, range.from, range.to, sessions, project, milestones));
       setBuiltScope({ kind, projectId, ...range });
     } catch (failure) {
       setError(failureMessage(failure));
@@ -179,7 +186,7 @@ function DocumentStudio({ insights, url, projects, initialProjectId, onSaved }: 
         <div className="metric-heading"><h2>Edit draft</h2></div>
         <Field label="Document title">{bind => <input {...bind} value={title} maxLength={160} disabled={!!busy}
           onChange={event => setTitle(event.target.value)} />}</Field>
-        <Field label="Markdown content">{bind => <textarea {...bind} value={content} rows={19} maxLength={documentLimit}
+        <Field label="Markdown content">{bind => <textarea {...bind} value={content} rows={19} maxLength={documentLimit} placeholder={recommendation}
           disabled={!!busy} onChange={event => setContent(event.target.value)} />}</Field>
         {scopeChanged && <p className="inline-error">Rebuild the draft to use the current filters.</p>}
         {error && <p className="inline-error" role="alert">{error}</p>}

@@ -103,7 +103,7 @@ export function createGithubWorkspace(database: Database, github: GithubClient) 
 
     const lease = { projectId, syncStartedAt: startedAt, syncStatus: 'syncing' };
     try {
-      const signal = AbortSignal.timeout(25_000);
+      const signal = AbortSignal.timeout(12_000);
       const metadata = await github.metadata(repository.repositoryId ?? repository, signal);
       if (repository.repositoryId && metadata.repositoryId !== repository.repositoryId) {
         throw new HttpError(409, 'STALE_GITHUB_SCOPE', 'The repository identity changed. Reconnect GitHub to continue.');

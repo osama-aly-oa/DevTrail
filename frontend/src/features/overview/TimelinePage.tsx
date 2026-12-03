@@ -6,7 +6,7 @@ import { Empty, Failure, Field, Loading, Notice, PageHeader, Pagination } from '
 import { useResource } from '../../shared/useResource';
 import { categories } from '../sessions/api';
 import { dateLabel, formatDuration, listAll, timelineLink, weekStart } from './data';
-import type { ChallengeRecord, Filters, GitHubRecord, MilestoneRecord, ProjectRecord, SessionRecord } from './data';
+import type { Filters, GitHubRecord, MilestoneRecord, ProjectRecord, SessionRecord } from './data';
 
 const eventTypes = {
   session: { label: 'Session', icon: ListChecks },
@@ -53,23 +53,26 @@ function EventDrawer({ item, project, dismiss }: { item: TimelineEvent; project?
 async function loadTimeline(filters: Filters, type: string, signal: AbortSignal) {
   const { from, to, projectId, q, technology, category } = filters;
   const shared = { from, to, projectId, q };
-  const [sessions, milestones, challenges, github] = await Promise.all([
-    !type || type === 'session' || type === 'learning' ? listAll<SessionRecord>('/sessions', signal, { ...filters, status: 'final' }) : [],
+  const [sessions, milestones, github] = await Promise.all([
+    !type || ['session', 'learning', 'challenge'].includes(type) ? listAll<SessionRecord>('/sessions', signal, { ...filters, status: 'final' }) : [],
     (!type || type === 'milestone') && !technology && !category ? listAll<MilestoneRecord>('/milestones', signal, shared) : [],
-    (!type || type === 'challenge') && !category ? listAll<ChallengeRecord>('/challenges', signal, shared) : [],
     (!type || type === 'github') && !technology && !category ? listAll<GitHubRecord>('/github/activity', signal, shared) : [],
   ]);
   const entries: TimelineEvent[] = [];
   for (const session of sessions) {
     const title = session.title || session.workSummary;
     const common = { id: session.id, date: session.sessionDate, projectId: session.projectId, to: '/sessions/' + session.id };
-    if (type !== 'learning') entries.push({
-      ...common, type: 'session', title, description: session.title ? session.workSummary : session.workFocus,
+    if (!type || type === 'session') entries.push({
+      ...common, type: 'session', title, description: session.title ? session.workSummary : null,
       detail: session.durationMinutes === null ? undefined : formatDuration(session.durationMinutes),
     });
     if ((session.learningNotes || session.categories.includes('Learning')) && (type === 'learning' || !type)) {
       entries.push({ ...common, type: 'learning', title: session.technologies.join(', ') || 'Learning activity',
         description: session.learningNotes || session.workSummary });
+    }
+    if (!type || type === 'challenge') {
+      const notes = [...new Set([session.challenges?.trim(), session.difficulties?.trim()].filter(Boolean))];
+      if (notes.length) entries.push({ ...common, type: 'challenge', title, description: notes.join('\n\n') });
     }
   }
   for (const item of milestones) entries.push({
@@ -77,12 +80,6 @@ async function loadTimeline(filters: Filters, type: string, signal: AbortSignal)
     title: item.title, description: item.description ?? item.criteria, projectId: item.projectId, to: '/roadmap?record=' + item.id,
     detail: item.status === 'completed' ? 'Completed' : item.status === 'active' ? 'Active' : 'Planned',
   });
-  for (const item of challenges) {
-    if (technology && !item.technologies.some(value => value.toLowerCase() === String(technology).toLowerCase())) continue;
-    entries.push({ id: item.id, type: 'challenge', date: item.resolvedDate ?? todayInIstanbul(new Date(item.createdAt)),
-      title: item.title, description: item.solution ?? item.description, projectId: item.projectId, to: '/challenges?record=' + item.id,
-      detail: item.status === 'resolved' ? 'Resolved' : undefined });
-  }
   for (const item of github) entries.push({
     id: item.id, type: 'github', date: todayInIstanbul(new Date(item.occurredAt)), title: item.title,
     description: item.author, projectId: item.projectId, to: '/github?activity=' + item.id,

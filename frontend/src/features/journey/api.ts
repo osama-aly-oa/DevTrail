@@ -2,12 +2,15 @@ import { api } from '../../app/api';
 import type { Resource } from '../../shared/api';
 
 export type JourneyMode = 'daily' | 'weekly';
-export type JourneyScope = { mode: JourneyMode; projectId?: string };
+export const activities = { all: 'All Activity', sessions: 'Sessions', learning: 'Learning', challenges: 'Challenges' } as const;
+export type JourneyActivity = keyof typeof activities;
+export type JourneyScope = { mode: JourneyMode; projectId?: string; activity?: JourneyActivity };
 export type SessionReference = { id: string; projectId: string; sessionDate: string; title: string | null; recordedMinutes: number | null };
+export type SessionEvidence = Omit<SessionReference, 'projectId'> & { work: string; learning: string | null; challenges: string[]; concepts: string[] };
 export type Station = {
   key: string; startDate: string; endDate: string; finalizedSessionCount: number;
   timedSessionCount: number; recordedMinutes: number | null;
-  highlights: { kind: 'work' | 'learning' | 'concept'; text: string; sessionId: string }[];
+  highlights: { kind: 'work' | 'learning' | 'challenge' | 'concept'; text: string; sessionId: string }[];
 };
 export type JourneyPageData = {
   firstStationKey: string | null; currentStationKey: string | null; stations: Station[];
@@ -19,7 +22,7 @@ export async function getJourney(scope: JourneyScope, signal: AbortSignal, curso
 }
 
 export async function getStation(scope: JourneyScope, date: string, offset: number, signal: AbortSignal) {
-  return api<Resource<{ station: Station; items: SessionReference[] }> & { pagination: { hasMore: boolean; offset: number; limit: number } }>({
+  return api<Resource<{ station: Station; items: SessionEvidence[] }> & { pagination: { hasMore: boolean; offset: number; limit: number } }>({
     url: '/journey/stations/' + date, params: { ...scope, offset }, signal,
   });
 }
@@ -29,7 +32,7 @@ export type Evolution = {
   eligibility: { eligible: boolean; reason: string | null };
   stages: { id: string; title: string; summary: string; startDate: string; endDate: string; recordedMinutes: number | null;
     accomplishments: { text: string; sessionIds: string[] }[]; concepts: { text: string; sessionIds: string[] }[];
-    sources: { sessionId: string; state: 'available' | 'moved' | 'unavailable' }[] }[];
+    sources: { sessionId: string; state: 'available' | 'moved' | 'unavailable' }[]; currentSources: SessionEvidence[] }[];
 };
 export async function getEvolution(projectId: string, signal: AbortSignal) {
   return (await api<Resource<Evolution>>({ url: '/projects/' + projectId + '/evolution', signal })).data;

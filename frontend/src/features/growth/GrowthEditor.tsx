@@ -7,11 +7,11 @@ import { Failure, Field, focusInvalid, Loading } from '../../shared/ui';
 import { useResource } from '../../shared/useResource';
 import type { Project } from '../projects/api';
 import { getAllSessions, sessionTitle } from '../sessions/api';
-import { externalUrl, splitList } from '../v2/format';
+import { splitList } from '../v2/format';
 
 export type FormValue = Record<string, string>;
 export type GrowthField = {
-  key: string; label: string; type?: 'text' | 'long' | 'date' | 'list' | 'links';
+  key: string; label: string; type?: 'text' | 'long' | 'date' | 'list';
   required?: boolean; options?: Record<string, string>; max?: number; when?: (values: FormValue) => boolean;
 };
 
@@ -81,11 +81,6 @@ export function GrowthEditor({ fields, projects, initial, initialProject = '', i
         if (['completedDate', 'resolvedDate'].includes(field.key) && value > todayInIstanbul()) {
           nextErrors[field.key] = 'Choose today or an earlier date.';
         }
-      } else if (field.type === 'links') {
-        const links = splitList(value, 'links');
-        if (links.length > 24 || links.some(link => !externalUrl(link) || link.length > 2048)) {
-          nextErrors[field.key] = 'Enter up to 24 HTTP or HTTPS links, one per line.';
-        }
       } else if (field.type === 'list') {
         const entries = splitList(value);
         if (entries.length > 24 || entries.some(item => textError(item, field.label, 80))) {
@@ -127,9 +122,8 @@ export function GrowthEditor({ fields, projects, initial, initialProject = '', i
         if (field.options) return <select {...binding} value={value} onChange={event => edit(field.key, event.target.value)}>
           {Object.entries(field.options).map(([option, label]) => <option key={option} value={option}>{label}</option>)}
         </select>;
-        if (field.type === 'long' || field.type === 'links') {
-          return <textarea {...binding} value={value} rows={field.type === 'links' ? 2 : 3} dir="auto"
-            placeholder={field.type === 'links' ? 'One URL per line' : undefined} onChange={event => edit(field.key, event.target.value)} />;
+        if (field.type === 'long') {
+          return <textarea {...binding} value={value} rows={3} dir="auto" onChange={event => edit(field.key, event.target.value)} />;
         }
         return <input {...binding} type={field.type === 'date' ? 'date' : 'text'} value={value} dir="auto"
           min={field.type === 'date' ? '0001-01-01' : undefined} onChange={event => edit(field.key, event.target.value)}

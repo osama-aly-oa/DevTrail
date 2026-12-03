@@ -17,9 +17,17 @@ const themes = [{ key: 'light', label: 'Light', icon: Sun }, { key: 'dark', labe
 
 const collections = [
   ['projects', '/projects'], ['sessions', '/sessions'], ['learningGoals', '/learning-goals'],
-  ['challenges', '/challenges'], ['milestones', '/milestones'], ['insights', '/insights'],
-  ['reports', '/reports'], ['reflections', '/reflections'], ['githubActivity', '/github/activity'],
+  ['milestones', '/milestones'], ['insights', '/insights'], ['reports', '/reports'], ['githubActivity', '/github/activity'],
 ] as const;
+
+async function exportHistoricalEvidence(kind: 'challenge' | 'reflection') {
+  const records = await listAll<Record<string, unknown>>('/historical-session-evidence', undefined, { kind });
+  return records.map(record => {
+    const exported = { ...record };
+    delete exported.recordKind;
+    return exported;
+  });
+}
 
 export function SettingsPage() {
   const auth = useAppSelector(state => state.auth);
@@ -32,12 +40,13 @@ export function SettingsPage() {
   async function exportData() {
     setExporting(true); setFailure(''); setSuccess(false);
     try {
-      const [records, repositories] = await Promise.all([
+      const [records, repositories, challenges, reflections] = await Promise.all([
         Promise.all(collections.map(async ([key, route]) => [key, await listAll(route)])),
         api<Resource<GitHubRepository[]>>({ url: '/github/repositories' }),
+        exportHistoricalEvidence('challenge'), exportHistoricalEvidence('reflection'),
       ]);
       const exportedAt = new Date().toISOString();
-      const bundle = { version: 2, exportedAt, ...Object.fromEntries(records), githubRepositories: repositories.data };
+      const bundle = { version: 2, exportedAt, ...Object.fromEntries(records), challenges, reflections, githubRepositories: repositories.data };
       downloadFile('devtrail-' + exportedAt.slice(0, 10) + '.json', JSON.stringify(bundle, null, 2), 'application/json');
       setSuccess(true);
     } catch (error) {
@@ -69,7 +78,7 @@ export function SettingsPage() {
         {integration.result.status === 'ready' && <div className="integration-status-list">
           <span><GitBranch size={16} aria-hidden="true" /><strong>GitHub reads</strong><small>{integration.result.data.github.authenticated ? 'Token configured' : 'Public access only'}</small></span>
           <span><GitBranch size={16} aria-hidden="true" /><strong>Branch creation</strong><small>{integration.result.data.github.branchWritesConfigured ? 'Token configured' : 'Unavailable'}</small></span>
-          <span><Sparkles size={16} aria-hidden="true" /><strong>AI assistance</strong><small>{integration.result.data.ai.configured ? 'Configured' : 'Unavailable'}</small></span>
+          <span><Sparkles size={16} aria-hidden="true" /><strong>AI assistance</strong><small>{integration.result.data.ai.configured ? 'Simulated' : 'Unavailable'}</small></span>
         </div>}
       </section>
       <section className="surface settings-section">

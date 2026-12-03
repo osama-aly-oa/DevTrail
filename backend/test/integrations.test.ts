@@ -63,4 +63,34 @@ describe('GitHub REST client', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(new Headers(fetcher.mock.calls[0][1]?.headers).get('Authorization')).toBeNull();
   });
+
+  it('enforces a per-read deadline and respects earlier caller cancellation', async () => {
+    vi.useFakeTimers();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), ms);
+      return controller.signal;
+    });
+    const fetcher = vi.fn<typeof fetch>(async (_url, options) => new Promise((_resolve, reject) => {
+      const signal = options!.signal!;
+      if (signal.aborted) reject(signal.reason);
+      else signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }));
+    try {
+      const client = createGithubClient(undefined, fetcher);
+      const caller = new AbortController();
+      const pending = client.metadata(coordinates, caller.signal).catch(error => error);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true);
+      expect(caller.signal.aborted).toBe(false);
+      expect(await pending).toMatchObject({ status: 504, code: 'GITHUB_TIMEOUT' });
+
+      const cancelled = client.metadata(coordinates, caller.signal);
+      caller.abort();
+      await expect(cancelled).rejects.toMatchObject({ status: 504, code: 'GITHUB_TIMEOUT' });
+    } finally {
+      timeout.mockRestore();
+      vi.useRealTimers();
+    }
+  });
 });

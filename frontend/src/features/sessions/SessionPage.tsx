@@ -12,6 +12,7 @@ import { Markdown } from '../v2/Markdown';
 import { formatDuration } from '../overview/data';
 import { externalUrl } from '../v2/format';
 import { SessionEvidence } from './SessionEvidence';
+import { HistoricalEvidence } from './HistoricalEvidence';
 
 function SessionDetail({ session }: { session: DevelopmentSession }) {
   const navigate = useNavigate();
@@ -20,7 +21,6 @@ function SessionDetail({ session }: { session: DevelopmentSession }) {
   const { result: project } = useResource(loadProject);
   const notes = [
     { label: 'Work summary', text: session.workSummary },
-    ...(session.workFocus && session.title ? [{ label: 'Work focus', text: session.workFocus }] : []),
     { label: 'Learning notes', text: session.learningNotes },
     { label: 'Technical decisions', text: session.technicalDecisions },
     { label: 'Challenges', text: session.challenges },
@@ -77,10 +77,7 @@ function SessionDetail({ session }: { session: DevelopmentSession }) {
               </a></li>;
             })}</ul>
           </section>}
-          <section className="v2-row-actions">
-            <Link className="button secondary" to={'/reflection?projectId=' + session.projectId + '&sessionId=' + session.id}>Reflect on this session</Link>
-            <Link className="button secondary" to={'/challenges?projectId=' + session.projectId + '&sessionId=' + session.id}>Extract a challenge</Link>
-          </section>
+          <HistoricalEvidence sessionId={session.id} learning={session.learningNotes} challenge={session.challenges} />
         </div>
         <SessionEvidence sessionId={session.id} projectId={session.projectId} contexts={session.githubContexts} />
       </div>

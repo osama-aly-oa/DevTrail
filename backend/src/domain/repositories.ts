@@ -35,11 +35,13 @@ export function projectDto(row: Project) {
 }
 
 export function sessionDto(row: DevelopmentSession) {
-  const { clientRequestId: _requestId, createRequestDigest: _digest, challengesNotes, generatedFields, ...fields } = row;
+  const { clientRequestId: _requestId, createRequestDigest: _digest, workFocus: _legacyFocus, challengesNotes, generatedFields, ...fields } = row;
+  const lineage = generatedFields && typeof generatedFields === 'object' && !Array.isArray(generatedFields)
+    ? Object.fromEntries(Object.entries(generatedFields).filter(([key]) => key !== 'workFocus')) : undefined;
   return {
     ...fields,
     challenges: challengesNotes,
-    ...(generatedFields ? { generatedFields } : {}),
+    ...(lineage && Object.keys(lineage).length ? { generatedFields: lineage } : {}),
     id: row.id.toString(),
     projectId: row.projectId.toString(),
     sessionDate: row.sessionDate.toISOString().slice(0, 10),
@@ -85,13 +87,13 @@ export function createProjectRepository(database: Database) {
   };
 }
 
-export async function labelVariants(
-  database: Database, table: 'development_session' | 'challenge', column: 'technologies' | 'tags', label: string | undefined,
+async function labelVariants(
+  database: Database, column: 'technologies' | 'tags', label: string | undefined,
 ) {
   if (label === undefined) return undefined;
   const schema = pg.escapeIdentifier(database.schema);
   const { rows } = await database.pool.query<{ label: string }>(
-    `SELECT DISTINCT label FROM ${schema}.${table}, unnest(${column}) AS labels(label)
+    `SELECT DISTINCT label FROM ${schema}.development_session, unnest(${column}) AS labels(label)
       WHERE lower(label) = lower($1)`,
     [label.normalize('NFC')],
   );
@@ -122,8 +124,8 @@ export function createDevelopmentSessionRepository(database: Database, githubCon
       const query = filters.q && containsText(filters.q);
       const direction = filters.sort === 'oldest' ? 'asc' : 'desc';
       const [technologies, tags] = await Promise.all([
-        labelVariants(database, 'development_session', 'technologies', filters.technology),
-        labelVariants(database, 'development_session', 'tags', filters.tag),
+        labelVariants(database, 'technologies', filters.technology),
+        labelVariants(database, 'tags', filters.tag),
       ]);
       const rows = await prisma.developmentSession.findMany({
         where: {
@@ -133,7 +135,7 @@ export function createDevelopmentSessionRepository(database: Database, githubCon
           tags,
           categories: filters.category ? { has: filters.category } : undefined,
           OR: query ? [
-            { title: query }, { workSummary: query }, { workFocus: query }, { learningNotes: query },
+            { title: query }, { workSummary: query }, { learningNotes: query },
             { difficulties: query }, { solutions: query }, { nextSteps: query },
             { technicalDecisions: query }, { challengesNotes: query },
           ] : undefined,
@@ -234,14 +236,13 @@ export async function domainOperation<T>(operation: () => PromiseLike<T>, resour
     }
     if (known.code === 'P2002' && action === 'write') {
       if (resource === 'project') throw new HttpError(409, 'PROJECT_NAME_TAKEN', 'A project already uses that name.');
-      if (resource === 'challenge') throw new HttpError(409, 'CHALLENGE_EXISTS', 'This project already has a challenge with that title.');
     }
     if (known.code === 'P2003') {
       if (action === 'write' && resource !== 'project') throw new HttpError(404, 'NOT_FOUND', 'Project not found.');
       if (resource === 'project' && action === 'delete') {
         const constraint = adapterCause?.constraint?.index;
         if (constraint === 'milestone_projectId_fkey' || constraint === 'challenge_projectId_fkey') {
-          throw new HttpError(409, 'PROJECT_HAS_GROWTH_RECORDS', 'Remove the project’s milestones and challenges before deleting it.');
+          throw new HttpError(409, 'PROJECT_HAS_GROWTH_RECORDS', 'This project has associated milestones or historical challenges.');
         }
         if (constraint && constraint !== 'development_session_projectId_fkey') {
           throw new HttpError(409, 'PROJECT_HAS_HISTORY', 'This project has associated historical records.');

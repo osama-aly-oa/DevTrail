@@ -2,7 +2,7 @@ import { api } from '../../app/api';
 import type { Page, Resource } from '../../shared/api';
 import { maxOffset, pageSize } from '../../shared/domain';
 import type { GitHubSelection, SavedContext } from '../github/api';
-import type { Approval } from './ai';
+import type { Approvals } from './ai';
 
 export const categories = [
   'Feature Development', 'Bug Fixing', 'Learning', 'Refactoring', 'Testing', 'Architecture & System Design',
@@ -13,7 +13,6 @@ export interface SessionInput {
   projectId: string;
   sessionDate: string;
   workSummary: string;
-  workFocus?: string | null;
   learningNotes: string | null;
   difficulties?: string | null;
   nextSteps?: string | null;
@@ -30,7 +29,7 @@ export interface SessionInput {
   clientRequestId?: string;
   expectedRevision?: number;
   githubSelection?: GitHubSelection | null;
-  generatedFields?: Approval;
+  generatedFields?: Approvals;
 }
 
 export interface DevelopmentSession extends Omit<SessionInput, 'generatedFields'> {
@@ -71,7 +70,7 @@ export async function getAllSessions(filters: SessionFilters, signal: AbortSigna
 }
 
 export function sessionTitle(session: DevelopmentSession) {
-  return session.title ?? session.workFocus ?? 'Development session';
+  return session.title ?? 'Development session';
 }
 
 export async function getSession(id: string, signal: AbortSignal) {

@@ -30,38 +30,6 @@
 .project-status[data-status='completed'] { color: var(--color-positive); }
 .project-status[data-status='on_hold'] { color: var(--color-ink); }
 
-.v2-project-tabs .project-history-menu { position: relative; align-self: stretch; }
-.project-history-menu summary {
-  display: flex;
-  align-items: center;
-  gap: .35rem;
-  height: 100%;
-  padding: .45rem .55rem;
-  cursor: pointer;
-  color: var(--color-muted);
-  font-size: .8rem;
-  font-weight: 620;
-  list-style: none;
-}
-.project-history-menu summary::-webkit-details-marker { display: none; }
-.project-history-menu:is([open], [data-active]) summary { color: var(--color-accent); }
-.project-history-menu[open] summary svg { transform: rotate(180deg); }
-.project-history-menu .project-history-links {
-  display: grid;
-  gap: .12rem;
-  position: absolute;
-  top: calc(100% + .16rem);
-  left: 0;
-  z-index: 2;
-  width: max-content;
-  min-width: 10rem;
-  padding: .4rem;
-  box-shadow: var(--shadow-popover);
-}
-.project-history-menu .project-history-links a { border: 0; padding: .45rem .55rem; border-radius: .3rem; }
-.project-history-menu .project-history-links a:hover,
-.project-history-menu .project-history-links a[aria-current='page'] { background: var(--color-soft); }
-
 .project-overview {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -103,6 +71,7 @@
 .project-latest small, .project-latest strong { display: block; overflow-wrap: anywhere; }
 .project-latest small { color: var(--color-muted); font-weight: 500; }
 .project-latest svg { flex: none; }
+.project-challenges .card-preview { display: block; }
 .project-delete-action {
   display: flex;
   justify-content: flex-end;
@@ -113,9 +82,4 @@
 
 @media (max-width: 840px) {
   .project-overview { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 470px) {
-  .v2-project-tabs .project-history-menu { position: static; }
-  .v2-project-tabs:has(.project-history-menu) { position: relative; }
-  .project-history-menu .project-history-links { top: 100%; }
 }

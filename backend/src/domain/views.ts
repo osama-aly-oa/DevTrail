@@ -48,31 +48,23 @@ async function getSearch(database: Database, { q, type, projectId }: z.infer<typ
         take: resultLimit,
         orderBy: [{ sessionDate: 'desc' }, { id: 'desc' }],
         where: { projectId, OR: [
-          { title: query }, { workSummary: query }, { workFocus: query }, { learningNotes: query },
-          { difficulties: query }, { solutions: query }, { nextSteps: query },
+          { title: query }, { workSummary: query }, { learningNotes: query },
+          { difficulties: query }, { solutions: query }, { nextSteps: query }, { challengesNotes: query }, { technicalDecisions: query },
         ] },
       });
       return rows.map(row => ({
         id: row.id.toString(), title: row.title ?? ('Session · ' + row.sessionDate.toISOString().slice(0, 10)),
-        excerpt: excerpt(q, row.workSummary, row.workFocus, row.learningNotes, row.difficulties, row.solutions, row.nextSteps),
+        excerpt: excerpt(q, row.workSummary, row.learningNotes, row.challengesNotes,
+          row.difficulties, row.solutions, row.nextSteps, row.technicalDecisions),
         projectId: row.projectId.toString(), url: '/sessions/' + row.id,
       }));
     },
     async learning() {
-      const [sessions, goals] = await Promise.all([
-        prisma.developmentSession.findMany({ ...recent, where: { projectId, learningNotes: query } }),
-        prisma.learningGoal.findMany({ ...recent, where: { projectId, OR: [{ technology: query }, { title: query }, { notes: query }] } }),
-      ]);
-      return [
-        ...goals.map(row => ({
-          id: 'goal-' + row.id, title: row.title, excerpt: excerpt(q, row.notes, row.technology),
-          projectId: row.projectId?.toString(), url: '/learning?record=' + row.id,
-        })),
-        ...sessions.map(row => ({
-          id: row.id.toString(), title: row.title ?? 'Session learning notes', excerpt: excerpt(q, row.learningNotes),
-          projectId: row.projectId.toString(), url: '/sessions/' + row.id,
-        })),
-      ].slice(0, resultLimit);
+      const sessions = await prisma.developmentSession.findMany({ ...recent, where: { projectId, learningNotes: query } });
+      return sessions.map(row => ({
+        id: row.id.toString(), title: row.title ?? 'Session learning notes', excerpt: excerpt(q, row.learningNotes),
+        projectId: row.projectId.toString(), url: '/sessions/' + row.id,
+      }));
     },
     async technologies() {
       const schema = pg.escapeIdentifier(database.schema);
@@ -82,8 +74,6 @@ async function getSearch(database: Database, { q, type, projectId }: z.infer<typ
           SELECT unnest(technologies) AS label FROM ${schema}.development_session WHERE ($2::bigint IS NULL OR "projectId" = $2)
           UNION ALL
           SELECT unnest(technologies) AS label FROM ${schema}.project WHERE ($2::bigint IS NULL OR id = $2)
-          UNION ALL
-          SELECT unnest(technologies) AS label FROM ${schema}.challenge WHERE ($2::bigint IS NULL OR "projectId" = $2)
           UNION ALL
           SELECT technology AS label FROM ${schema}.learning_goal WHERE ($2::bigint IS NULL OR "projectId" = $2)
         ) AS technologies
@@ -95,15 +85,13 @@ async function getSearch(database: Database, { q, type, projectId }: z.infer<typ
       }));
     },
     async challenges() {
-      const rows = await prisma.challenge.findMany({
-        ...recent, where: { projectId, OR: [
-          { title: query }, { description: query }, { rootCause: query }, { investigation: query }, { solution: query }, { lessons: query },
-        ] },
+      const rows = await prisma.developmentSession.findMany({
+        ...recent, where: { projectId, status: 'final', OR: [{ challengesNotes: query }, { difficulties: query }] },
       });
       return rows.map(row => ({
-        id: row.id.toString(), title: row.title,
-        excerpt: excerpt(q, row.description, row.rootCause, row.investigation, row.solution, row.lessons),
-        projectId: row.projectId.toString(), url: '/challenges?record=' + row.id,
+        id: row.id.toString(), title: row.title ?? 'Session challenges',
+        excerpt: excerpt(q, row.challengesNotes, row.difficulties),
+        projectId: row.projectId.toString(), url: '/sessions/' + row.id,
       }));
     },
     async milestones() {

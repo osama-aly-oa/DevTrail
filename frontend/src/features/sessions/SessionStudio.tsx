@@ -8,18 +8,31 @@ import { failureMessage } from '../v2/format';
 import { Markdown } from '../v2/Markdown';
 import { AiConsent } from './AiConsent';
 import { proposal, proposalFields, proposalLabels } from './ai';
-import type { Proposal, ProposalField, ProposalResult } from './ai';
+import type { Proposal, ProposalField, ProposalValues } from './ai';
+
+type Preview = {
+  version: string;
+  warnings: string[];
+  unavailableField?: ProposalField;
+  proposals: Partial<Record<ProposalField, { receipt: string; proposal: Proposal }>>;
+};
 
 function citedSources(proposal: Proposal) {
   const commits = new Set(proposal.evidenceIds.filter(id => /^commit-\d+$/.test(id))).size;
   return [proposal.evidenceIds.includes('note-1') ? 'Your notes' : '',
+    proposal.evidenceIds.some(id => id.startsWith('current-')) ? 'Current session details' : '',
+    proposal.evidenceIds.some(id => id.startsWith('session-')) ? 'Earlier project sessions' : '',
+    proposal.evidenceIds.includes('project') ? 'Project details' : '',
+    proposal.evidenceIds.includes('branch') ? 'GitHub branch' : '',
     commits ? `${commits} selected GitHub ${commits === 1 ? 'commit' : 'commits'}` : ''].filter(Boolean).join(' · ');
 }
 
-export function SessionStudio({ projectId, sessionDate, sessionId, revision, selection, editorVersion, values, applied, onApply }: {
+export function SessionStudio({ projectId, sessionDate, sessionId, revision, selection, editorVersion, savedCommitCount, savedBranch,
+  values, generationValues, omitMetadataEvidence, onApply }: {
   projectId: string; sessionDate: string; sessionId?: string; revision?: number; selection?: GitHubSelection;
-  values: Record<ProposalField, string>; applied: boolean;
-  editorVersion: number; onApply: (receipt: string, values: Partial<Record<ProposalField, string>>) => boolean;
+  values: ProposalValues; generationValues: ProposalValues; omitMetadataEvidence: ProposalField[];
+  editorVersion: number; savedCommitCount: number; savedBranch?: string;
+  onApply: (proposals: Partial<Record<ProposalField, { receipt: string; value: string | string[] }>>) => void;
 }) {
   const [notes, setNotes] = useState('');
   const [privateId, setPrivateId] = useState<string>();
@@ -28,16 +41,20 @@ export function SessionStudio({ projectId, sessionDate, sessionId, revision, sel
   const [targetField, setTargetField] = useState<ProposalField | ''>('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [output, setOutput] = useState<{ version: string; result: ProposalResult }>();
+  const [output, setOutput] = useState<Preview>();
   const { result: integrations, retry } = useResource(getIntegrationStatus);
   const request = useRef<AbortController | null>(null);
+  const variants = useRef<Partial<Record<ProposalField, number>>>({});
   const generationTarget = useRef<HTMLSelectElement>(null);
   const preview = useRef<HTMLElement>(null);
   useEffect(() => () => request.current?.abort(), []);
   const version = JSON.stringify([editorVersion, sessionDate, revision, notes, privateId, useGitHub]);
-  const current = output?.version === version ? output.result : undefined;
-  const githubSelection = useGitHub && selection?.commitShas.length ? selection : undefined;
-  const canGenerate = Boolean(notes.trim() || githubSelection) && Boolean(sessionDate) && !applied;
+  const current = output?.version === version ? output : undefined;
+  const githubSelection = useGitHub ? selection : undefined;
+  const useSavedGithub = Boolean(useGitHub && !selection && (savedCommitCount || savedBranch));
+  const commitCount = selection ? selection.commitShas.length : savedCommitCount;
+  const hasCurrentValues = proposalFields.some(field => typeof generationValues[field] === 'string' && generationValues[field]);
+  const canGenerate = Boolean(notes.trim() || githubSelection || useSavedGithub || hasCurrentValues) && Boolean(sessionDate);
   const available = integrations.status === 'ready' && integrations.data.ai.configured;
   const unavailable = integrations.status === 'ready' && !integrations.data.ai.configured;
 
@@ -48,13 +65,26 @@ export function SessionStudio({ projectId, sessionDate, sessionId, revision, sel
     request.current = controller;
     setBusy(true);
     setError('');
-    setOutput(undefined);
+    if (!field) setOutput(undefined);
+    const variant = field ? (variants.current[field] ?? 0) + 1 : 0;
     try {
       const received = await proposal({ requestId: crypto.randomUUID(), projectId, sessionDate, sessionId,
         expectedRevision: revision, field, notes: notes.trim() || undefined,
-        privateSourceRepoIds: privateId ? [privateId] : undefined, githubSelection,
+        privateSourceRepoIds: privateId ? [privateId] : undefined, githubSelection, useSavedGithub: useSavedGithub || undefined,
+        currentValues: generationValues, variant, omitMetadataEvidence,
       }, controller.signal);
-      if (!controller.signal.aborted) setOutput({ version, result: received });
+      if (controller.signal.aborted) return;
+      const proposals: Preview['proposals'] = field ? { ...current?.proposals } : {};
+      if (field) {
+        delete proposals[field];
+        variants.current[field] = variant;
+      }
+      for (const key of field ? [field] : proposalFields) {
+        const item = received.proposals[key];
+        if (item) proposals[key] = { receipt: received.receipt, proposal: item };
+      }
+      const warnings = [...new Set([...(field ? current?.warnings ?? [] : []), ...received.contextWarnings])];
+      setOutput({ version, warnings, proposals, unavailableField: field && !received.proposals[field] ? field : undefined });
     } catch (failure) {
       if (!controller.signal.aborted) setError(failureMessage(failure));
     } finally {
@@ -65,18 +95,21 @@ export function SessionStudio({ projectId, sessionDate, sessionId, revision, sel
     if (!current) return;
     const proposals = { ...current.proposals };
     for (const field of fields) delete proposals[field];
-    const remaining = Object.values(proposals).some(Boolean);
-    setOutput(remaining ? { version, result: { ...current, proposals } } : undefined);
+    const remaining = Object.keys(proposals).length > 0;
+    setOutput(remaining ? { ...current, proposals } : undefined);
     requestAnimationFrame(() => (remaining ? preview.current : generationTarget.current)?.focus({ preventScroll: true }));
   }
-  function apply(acceptedFields: Partial<Record<ProposalField, string>>) {
-    if (!current) return;
-    if (!onApply(current.receipt, acceptedFields)) {
-      setError('Save previously applied proposals before applying proposals from a different request.');
-    } else {
-      removeFromPreview(proposalFields.filter(field => acceptedFields[field] !== undefined));
-      setError('');
-    }
+  function apply(fields: ProposalField[]) {
+    if (!current || busy) return;
+    const acceptedFields = Object.fromEntries(fields.flatMap(field => {
+      const item = current.proposals[field];
+      if (!item) return [];
+      const { receipt, proposal } = item;
+      return [[field, { receipt, value: 'items' in proposal ? proposal.items : proposal.text }]];
+    }));
+    onApply(acceptedFields);
+    removeFromPreview(fields);
+    setError('');
   }
   return <details className="studio-tool studio-ai" onToggle={event => { if (event.currentTarget.open) setExpanded(true); }}>
     <summary><Sparkles size={19} aria-hidden="true" />
@@ -91,15 +124,14 @@ export function SessionStudio({ projectId, sessionDate, sessionId, revision, sel
       {available && !projectId && <p className="v2-help">Choose a project before generating proposals.</p>}
       {available && projectId && <>
       <Field label="Notes for AI" optional>{binding => <textarea {...binding} value={notes} rows={4} maxLength={5000}
-        placeholder="Add the intent behind the work or details the commits miss."
+        placeholder="Add work details or use cues such as Decision, Learning, or Challenge."
         onChange={event => setNotes(event.target.value)} />}</Field>
-      {Boolean(selection?.commitShas.length) && <label className="studio-checkbox">
+      {(commitCount > 0 || selection || savedBranch) && <label className="studio-checkbox">
         <input type="checkbox" checked={useGitHub} onChange={event => setUseGitHub(event.target.checked)} />
-        <span>Use selected GitHub commits ({selection?.commitShas.length})</span>
+        <span>Use {selection ? 'selected' : 'saved'} GitHub {commitCount ? `commits (${commitCount})` : 'branch'}</span>
       </label>}
       <AiConsent projectId={projectId} purpose="sessionDocumentation" marked={Boolean(privateId)} onMark={setPrivateId} />
-      <p className="v2-help">OpenAI receives these notes and the eligible evidence you select. Review the proposals before applying them.</p>
-      {applied && <p className="v2-help">Save or undo applied proposals before starting a new generation.</p>}
+      <p className="v2-help">Mock AI uses your notes and eligible DevTrail records. Review these simulated suggestions before applying them.</p>
       <div className="studio-generation-controls">
         <Field label="Generate for">{binding => <select {...binding} ref={generationTarget} value={targetField} disabled={busy}
           onChange={event => setTargetField(event.target.value as ProposalField | '')}>
@@ -116,27 +148,34 @@ export function SessionStudio({ projectId, sessionDate, sessionId, revision, sel
       {output && !current && <p role="status">The editor or evidence changed. Generate a new preview.</p>}
       {current && <section ref={preview} tabIndex={-1} className="studio-proposals" aria-label="Proposal preview">
         <h3>Proposal preview</h3>
-        {current.contextWarnings.map(warning => <p className="v2-help" key={warning}>{warning}</p>)}
-        {!Object.values(current.proposals).some(Boolean) && <p>No supported proposals were returned.</p>}
+        {current.warnings.map(warning => <p className="v2-help" key={warning}>{warning}</p>)}
+        {current.unavailableField ? <p>No supported proposal was returned for {proposalLabels[current.unavailableField]}.</p>
+          : !Object.keys(current.proposals).length && <p>No supported proposals were returned.</p>}
         {proposalFields.map(field => {
-          const item = current.proposals[field];
+          const item = current.proposals[field]?.proposal;
           const sources = item && citedSources(item);
+          const value = values[field];
+          const currentText = Array.isArray(value) ? value.join(', ') : value;
           return item && <article className="studio-proposal" key={field}>
             <div className="studio-proposal-heading"><strong>{proposalLabels[field]}</strong>
               <small className="v2-chip">{item.basis === 'inferred' ? 'Inference' : 'Observed evidence'}</small></div>
+            {(field === 'learningNotes' || field === 'challenges') && <p className="v2-help">Simulated · Review before applying</p>}
             {sources && <p className="v2-help">Sources · {sources}</p>}
-            {values[field].trim() && <div className="studio-current-text"><small>Current text</small><p dir="auto">{values[field]}</p></div>}
-            <div className="studio-proposed-text"><small>Proposed text</small><Markdown text={item.text} /></div>
+            {currentText && <div className="studio-current-text"><small>{Array.isArray(value) ? 'Current selections' : 'Current text'}</small>
+              <p dir="auto">{currentText}</p></div>}
+            <div className="studio-proposed-text">{'items' in item
+              ? <><small>Suggested additions</small><p dir="auto">{item.items.join(', ')}</p></>
+              : <><small>Proposed text</small><Markdown text={item.text} /></>}</div>
             <div className="studio-proposal-actions">
-              <button className="button secondary" type="button" onClick={() => apply({ [field]: item.text })}>Use {proposalLabels[field]}</button>
-              <button className="button secondary" type="button" onClick={() => removeFromPreview([field])}>
-                {values[field].trim() ? 'Keep current ' + proposalLabels[field] : 'Dismiss proposed ' + proposalLabels[field]}
+              <button className="button secondary" type="button" disabled={busy} onClick={() => apply([field])}>Use {proposalLabels[field]}</button>
+              <button className="button secondary" type="button" disabled={busy} onClick={() => removeFromPreview([field])}>
+                {currentText ? 'Keep current ' + proposalLabels[field] : 'Dismiss proposed ' + proposalLabels[field]}
               </button>
             </div>
           </article>;
         })}
-        {Object.values(current.proposals).filter(Boolean).length > 1 && <button type="button" className="button secondary"
-          onClick={() => apply(Object.fromEntries(Object.entries(current.proposals).flatMap(([field, result]) => result ? [[field, result.text]] : [])))}>
+        {Object.keys(current.proposals).length > 1 && <button type="button" className="button secondary" disabled={busy}
+          onClick={() => apply(proposalFields.filter(field => current.proposals[field]))}>
           Use all proposals
         </button>}
       </section>}

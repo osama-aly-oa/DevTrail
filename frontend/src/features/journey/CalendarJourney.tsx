@@ -7,10 +7,9 @@ import { failureMessage } from '../v2/format';
 import { getJourney, getStation } from './api';
 import type { JourneyPageData, JourneyScope, Station } from './api';
 import { JourneyCanvas } from './JourneyCanvas';
-import { JourneyInspector } from './JourneyInspector';
+import { JourneyInspector, SavedEvidence, SourceLinks } from './JourneyInspector';
 
 const fullDate = new Intl.DateTimeFormat('en', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
-const highlightGroups = [['work', 'Documented work'], ['learning', 'Learning'], ['concept', 'Applied concepts']] as const;
 
 function stationDate(station: Station) {
   if (station.startDate === station.endDate) return dateLabel(station.startDate, fullDate);
@@ -18,41 +17,37 @@ function stationDate(station: Station) {
     + ' – ' + dateLabel(station.endDate, fullDate);
 }
 
-function CalendarInspector({ scope, station, close }: { scope: JourneyScope; station: Station; close: () => void }) {
+function CalendarInspector({ scope, station, number, close }: { scope: JourneyScope; station: Station; number?: number; close: () => void }) {
   const [offset, setOffset] = useState(0);
   const load = useCallback((signal: AbortSignal) => getStation(scope, station.key, offset, signal), [scope, station.key, offset]);
   const { result, retry } = useResource(load);
+  const refresh = useEffectEvent(() => {
+    if (document.visibilityState === 'visible') retry();
+  });
+  useEffect(() => {
+    const onVisibilityChange = () => refresh();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, []);
   const count = station.finalizedSessionCount;
   const time = station.recordedMinutes === null ? 'No time recorded' : formatDuration(station.recordedMinutes) + ' recorded';
   const details = `${count} ${count === 1 ? 'session' : 'sessions'} · ${time}`;
   const historyUrl = '/sessions?' + new URLSearchParams({ status: 'final', from: station.startDate, to: station.endDate,
     ...(scope.projectId ? { projectId: scope.projectId } : {}) });
 
-  return <JourneyInspector title={stationDate(station)} details={details} close={close}>
-    {highlightGroups.map(([kind, title]) => {
-      const items = station.highlights.filter(item => item.kind === kind);
-      return items.length > 0 && <section className="journey-evidence" key={kind}>
-        <h3>{title}</h3>
-        <ul>{items.map(item => <li key={item.sessionId}>
-          <Link to={'/sessions/' + item.sessionId}>{item.text}</Link>
-        </li>)}</ul>
-      </section>;
-    })}
+  return <JourneyInspector title={stationDate(station)} details={details} number={number} close={close}>
+    {result.status === 'ready' && <SavedEvidence items={result.data.data.items} activity={scope.activity} />}
     <section className="journey-sources">
       <h3>Original sessions</h3>
       {result.status === 'loading' && <Loading>Loading sessions…</Loading>}
       {result.status === 'error' && <Failure message={result.error.message} retry={retry} />}
       {result.status === 'ready' && <>
-        <ul>{result.data.data.items.map(item => <li key={item.id}>
-          <Link to={'/sessions/' + item.id}>
-            <strong>{item.title ?? 'Untitled session'}</strong>
-            <span>{dateLabel(item.sessionDate)}{item.recordedMinutes === null ? '' : ' · ' + formatDuration(item.recordedMinutes)}</span>
-          </Link>
-        </li>)}</ul>
+        <SourceLinks items={result.data.data.items} />
         <div className="journey-inspector-links">
           {offset > 0 && <button type="button" className="text-link" onClick={() => setOffset(offset - result.data.pagination.limit)}>Previous sessions</button>}
           {result.data.pagination.hasMore && <button type="button" className="text-link" onClick={() => setOffset(offset + result.data.pagination.limit)}>More sessions</button>}
-          <Link className="text-link" to={historyUrl}>View session list</Link>
+          <Link className="button primary" to={historyUrl}>{scope.activity === 'learning' || scope.activity === 'challenges'
+            ? 'View all sessions in this period' : 'View session list'}</Link>
         </div>
       </>}
     </section>
@@ -104,7 +99,8 @@ function LoadedJourney({ scope, initial }: { scope: JourneyScope; initial: Journ
     setSelected(key);
   }, []);
   const items = useMemo(() => data.stations.map(station => ({
-    key: station.key, title: stationDate(station), preview: station.highlights.find(item => item.kind === 'work')?.text,
+    key: station.key, title: stationDate(station), preview: station.highlights[0]?.text,
+    evidence: [...new Set(station.highlights.map(item => item.kind))],
     count: station.finalizedSessionCount, minutes: station.recordedMinutes,
   })), [data.stations]);
 
@@ -145,12 +141,16 @@ function LoadedJourney({ scope, initial }: { scope: JourneyScope; initial: Journ
 
   const inspected = data.stations.find(station => station.key === selected);
   const newSessionUrl = scope.projectId ? '/sessions/new?projectId=' + scope.projectId : '/sessions/new';
+  if (!items.length && (scope.activity === 'learning' || scope.activity === 'challenges')) {
+    return <Empty title={scope.activity === 'learning' ? 'No learning notes in this Journey' : 'No challenges in this Journey'} />;
+  }
   if (!items.length) return <Empty title="No finalized sessions in this Journey">
     <p>Finalize a session to add it to your Journey.</p><Link className="button primary" to={newSessionUrl}>New Session</Link>
   </Empty>;
   return <JourneyCanvas items={items} firstIndex={firstIndex} first={data.firstStationKey} current={data.currentStationKey}
     selected={selected} center={center} onSelect={select} onFirst={() => void move('first')} onLatest={() => void move('latest')} busy={busy}
     inspector={inspected && <CalendarInspector key={inspected.key} scope={scope} station={inspected}
+      number={data.stations[0]?.key === data.firstStationKey ? data.stations.indexOf(inspected) + 1 : undefined}
       close={() => { setSelected(''); openFrom.current?.focus(); }} />}
     pagination={(data.nextBefore || data.nextAfter || busy || error) && <div className="journey-pagination">
       {data.nextBefore && <button type="button" className="text-link" disabled={busy} onClick={() => void move('before')}>Load earlier stations</button>}
@@ -160,8 +160,8 @@ function LoadedJourney({ scope, initial }: { scope: JourneyScope; initial: Journ
     </div>} />;
 }
 
-export function CalendarJourney({ mode, projectId }: JourneyScope) {
-  const scope = useMemo(() => ({ mode, projectId }), [mode, projectId]);
+export function CalendarJourney({ mode, projectId, activity }: JourneyScope) {
+  const scope = useMemo(() => ({ mode, projectId, activity }), [mode, projectId, activity]);
   const load = useCallback((signal: AbortSignal) => getJourney(scope, signal), [scope]);
   const { result, retry } = useResource(load);
   if (result.status === 'loading') return <Loading>Loading Journey…</Loading>;

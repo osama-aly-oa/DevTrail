@@ -39,8 +39,6 @@ export default defineConfig({
         SESSION_SECRET: randomBytes(32).toString('hex'),
         GITHUB_TOKEN: '',
         GITHUB_BRANCH_WRITE_TOKEN: '',
-        OPENAI_API_KEY: '',
-        OPENAI_MODEL: '',
       },
     },
     {

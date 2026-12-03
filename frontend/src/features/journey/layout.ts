@@ -1,12 +1,21 @@
-export const stationWidth = 264;
-export const stationHeight = 142;
-const lanes = [145, 75, 38, 85, 165, 200] as const;
+export const stationWidth = 260;
+export const stationHeight = 198;
+const step = 352;
 
 export function stationPositions(keys: string[]) {
   return keys.map((key, index) => ({ key, ...stationPosition(index) }));
 }
 
 export function stationPosition(index: number) {
-  const lane = (index % lanes.length + lanes.length) % lanes.length;
-  return { x: 20 + index * 370, y: lanes[lane] ?? lanes[0] };
+  const roadY = index === 0 ? 319 : Math.abs(index % 2) ? 188 : 390;
+  return { x: 16 + index * step, y: roadY - roadOffset(index) };
+}
+
+export function roadOffset(index: number) {
+  return Math.abs(index % 2) ? 22 : 177;
+}
+
+export function roadPath(fromX: number, fromY: number, toX: number, toY: number) {
+  const bend = (toX - fromX) * .46;
+  return `M ${fromX},${fromY} C ${fromX + bend},${fromY} ${toX - bend},${toY} ${toX},${toY}`;
 }

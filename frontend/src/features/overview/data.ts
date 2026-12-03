@@ -8,16 +8,21 @@ export type Dated = { date: string; sessions: number; durationMinutes: number };
 export type Breakdown = { id?: string; label: string; sessions: number; durationMinutes: number };
 export type EventCount = { date: string; count: number };
 
+export type InsightPreview = { observation: string | null; recommendation: string; shortRecommendation: string; status: 'ready' | 'empty' };
+
+export async function getInsightPreview(filters: Filters, signal: AbortSignal) {
+  return (await api<Resource<InsightPreview>>({ url: '/ai/insights', params: filters, signal })).data;
+}
+
 export type Metrics = {
   totals: { sessions: number; durationMinutes: number; activeProjects: number; completedProjects: number;
-    challengesSolved: number; currentStreak: number; longestStreak: number; technologies: number };
+    currentStreak: number; longestStreak: number; technologies: number };
   previous: { sessions: number; durationMinutes: number } | null;
   days: Dated[];
   byProject: Breakdown[];
   byTechnology: Breakdown[];
   byCategory: Breakdown[];
   learningDays: Dated[];
-  challengeDays: EventCount[];
   githubDays: EventCount[];
   milestoneDays: EventCount[];
   milestones: { planned: number; active: number; completed: number };
@@ -26,16 +31,12 @@ export type Metrics = {
 export interface ProjectRecord { id: string; name: string; status: string; description: string | null }
 export interface SessionRecord {
   id: string; projectId: string; sessionDate: string; title: string | null; workSummary: string;
-  workFocus: string | null; learningNotes: string | null; difficulties: string | null; solutions: string | null;
+  learningNotes: string | null; challenges: string | null; difficulties: string | null; solutions: string | null;
   nextSteps: string | null; technologies: string[]; categories: string[]; durationMinutes: number | null; status: string;
 }
 export interface MilestoneRecord {
   id: string; projectId: string; title: string; description: string | null; targetDate: string | null;
   completedDate: string | null; createdAt: string; status: string; criteria: string | null;
-}
-export interface ChallengeRecord {
-  id: string; projectId: string; title: string; description: string; solution: string | null; resolvedDate: string | null;
-  technologies: string[]; createdAt: string; status: string;
 }
 export interface GitHubRecord {
   id: string; projectId: string; kind: 'commit' | 'pull_request'; title: string; url: string;
@@ -93,8 +94,10 @@ export function dateLabel(value: string, format = shortDay) {
   return format.format(new Date(value + 'T00:00:00Z'));
 }
 
+export const defaultOverviewPeriod = 365;
+
 export const presets = [
-  { label: 'Day', days: 1 }, { label: 'Week', days: 7 }, { label: 'Month', days: 30 }, { label: 'Year', days: 365 },
+  { label: 'Day', days: 1 }, { label: 'Week', days: 7 }, { label: 'Month', days: 30 }, { label: 'Year', days: defaultOverviewPeriod },
 ];
 
 export function dateRange(days: number) {
@@ -102,10 +105,10 @@ export function dateRange(days: number) {
   return { from: shiftDate(to, 1 - days), to };
 }
 
-export function overviewPath(projectId?: string, period = 30) {
+export function overviewPath(projectId?: string, period = defaultOverviewPeriod) {
   const search = new URLSearchParams();
   if (projectId) search.set('projectId', projectId);
-  if (period !== 30) search.set('period', String(period));
+  if (period !== defaultOverviewPeriod) search.set('period', String(period));
   return search.size ? '/overview?' + search : '/overview';
 }
 

@@ -134,7 +134,7 @@ function SessionGroups({ sessions, projectNames }: {
                   {projectNames && <Link className="project-tag" to={'/projects/' + session.projectId}>
                     {projectNames.get(session.projectId) ?? 'Project'}
                   </Link>}
-                  <p className="font-semibold" dir="auto">{session.title || session.workFocus ||
+                  <p className="font-semibold" dir="auto">{session.title ||
                     (session.status === 'draft' ? 'Untitled draft' : sessionTitle(session))}</p>
                   {session.workSummary && <p className="card-preview session-summary" dir="auto">{session.workSummary}</p>}
                   <div className="v2-chips">

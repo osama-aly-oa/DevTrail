@@ -2,25 +2,23 @@
   display: flex;
   flex-wrap: wrap;
   align-items: start;
-  justify-content: space-between;
-  gap: .8rem 1.2rem;
-  margin-bottom: 1rem;
-}
-.overview-scope .overview-period-actions {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: .45rem;
+  margin-bottom: 1.9rem;
 }
-.overview-scope .segmented button { min-height: 2rem; padding-inline: .7rem; }
+.overview-reference-heading .page-header { margin: .35rem 0 1rem; }
+.overview-reference-heading h1 { font-size: clamp(1.75rem, 4vw, 2.25rem); font-weight: 650; line-height: 1.2; }
+.overview-live { display: inline-flex; align-items: center; gap: .32rem; padding: .12rem .45rem; border-radius: 1rem; color: var(--color-positive); background: color-mix(in srgb, var(--color-positive) 12%, var(--color-panel)); }
+.overview-live i { width: .36rem; height: .36rem; background: currentColor; border-radius: 50%; }
+.overview-scope .segmented button { min-height: 1.65rem; padding-inline: .6rem; }
 .overview-scope .overview-date-filter .filter-popover-panel { left: 0; right: auto; }
 .overview-scope .overview-date-filter summary.is-custom {
   color: var(--color-accent);
   border-color: var(--color-accent);
   background: var(--color-soft);
 }
-.overview-range-label { margin-top: .35rem; color: var(--color-muted); font-size: .77rem; }
-.overview-project-filter { width: min(17rem, 100%); }
+.overview-range-label { color: var(--color-muted); font: .69rem var(--font-data); }
+.overview-project-filter { width: min(13rem, 100%); }
 .overview-project-filter .field {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -28,25 +26,38 @@
   gap: .65rem;
 }
 .overview-project-filter .inline-error { margin-top: .35rem; }
-.release-overview .release-overview-stats { overflow: clip; }
-.release-overview .release-overview-stats .overview-stat { min-height: 6.75rem; padding-block: .9rem; }
-.release-overview .release-overview-stats .overview-stat:first-child { background: var(--color-soft); }
+.release-overview { gap: 1.5rem; }
+.release-overview .release-overview-stats { gap: .5rem; background: none; border: 0; }
+.release-overview .release-overview-stats .overview-stat { min-height: 8.5rem; padding: 1rem; border: 0; border-radius: .8rem; background: var(--color-panel); }
+.release-overview .release-overview-stats .overview-stat:first-child { background: radial-gradient(ellipse at bottom right, light-dark(transparent, color-mix(in srgb, var(--color-chart) 15%, transparent)), transparent 55%), var(--color-panel); }
 .release-overview .release-overview-stats .overview-stat:nth-child(3) > strong { color: var(--color-positive); }
-.release-overview .release-overview-stats .overview-stat > strong { white-space: normal; overflow-wrap: anywhere; }
+.release-overview .release-overview-stats .overview-stat > strong { font-size: clamp(1.4rem, 2.55vw, 2.25rem); line-height: 1.1; white-space: normal; overflow-wrap: anywhere; }
+.release-overview .stat-label { flex-direction: row-reverse; justify-content: space-between; min-height: 1.8rem; align-items: start; font: 600 .65rem/1.3 var(--font-data); letter-spacing: .04em; text-transform: uppercase; }
+.release-overview .stat-label svg { color: var(--color-accent); flex: none; }
+.release-overview .overview-stat:nth-child(2n) .stat-label svg { color: var(--color-secondary); }
 .release-overview .overview-loading { min-height: 6.75rem; }
-.release-overview .activity-calendar .heatmap-scroller { position: relative; padding-block: .4rem .6rem; }
+.release-overview .activity-calendar { display: flex; flex-direction: column; background: radial-gradient(ellipse at 58% 22%, light-dark(transparent, color-mix(in srgb, var(--color-chart) 13%, transparent)), transparent 57%), var(--color-panel); border: 0; border-radius: .8rem; padding: 1.5rem; }
+.release-overview .activity-calendar .metric-heading { align-items: start; flex-direction: column; gap: .15rem; }
+.release-overview .metric-heading h2 { font-size: 1.2rem; }
+.release-overview .activity-calendar .heat-legend { justify-content: start; flex-wrap: wrap; gap: .45rem .85rem; margin-top: .75rem; }
+.heat-legend > span { display: inline-flex; align-items: center; gap: .28rem; white-space: nowrap; }
+.release-overview .activity-calendar .release-heatmap { position: relative; container-type: inline-size; min-width: 0; margin-top: .25rem; padding-block: .25rem .4rem; }
 .release-overview .release-heatmap .heatmap-wrap {
+  --day-gap: .25rem;
+  --weekday-width: 2.15rem;
+  --label-gap: .36rem;
+  --day-size: clamp(.875rem, calc((100cqi - var(--weekday-width) - var(--label-gap) - (var(--weeks) - 1) * var(--day-gap)) / var(--weeks)), 1.5rem);
   display: grid;
-  grid-template-columns: 2.15rem auto;
+  grid-template-columns: var(--weekday-width) max-content;
   grid-template-rows: auto auto;
   gap: .36rem;
-  width: max-content;
+  width: 100%;
   min-width: 0;
 }
 .release-overview .release-heatmap :is(.heatmap, .heatmap-months) {
   grid-column: 2;
   grid-template-columns: repeat(var(--weeks), var(--day-size));
-  gap: .24rem;
+  gap: var(--day-gap);
 }
 .release-overview .release-heatmap .heatmap { grid-template-rows: repeat(7, var(--day-size)); }
 .release-overview .heatmap-weekdays {
@@ -55,16 +66,16 @@
   display: grid;
   grid-template-rows: repeat(7, var(--day-size));
   align-items: center;
-  gap: .24rem;
+  gap: var(--day-gap);
   color: var(--color-muted);
   font: .66rem var(--font-data);
 }
 .release-overview .heatmap-weekdays span:nth-child(2) { grid-row: 3; }
 .release-overview .heatmap-weekdays span:nth-child(3) { grid-row: 5; }
-.release-overview .release-heatmap .heat-cell { max-height: none; border-radius: .2rem; }
-.release-overview .release-heatmap .heat-cell[data-selected="true"] { box-shadow: inset 0 0 0 1px var(--color-ink); }
+.release-overview .release-heatmap .heat-cell { width: var(--day-size); height: var(--day-size); max-height: none; border-radius: .15rem; }
+.release-overview .activity-calendar .heat-cell[data-level="0"] { box-shadow: inset 0 0 0 1px var(--color-line); }
+.release-overview .activity-calendar .heat-cell[data-selected="true"] { box-shadow: inset 0 0 0 1px var(--color-ink); }
 .release-overview .release-heatmap .heat-cell:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
-.release-overview .calendar-keyboard-help { margin: .4rem 0 .25rem; color: var(--color-muted); font-size: .75rem; }
 .release-overview .calendar-day-preview {
   display: flex;
   flex-wrap: wrap;
@@ -72,17 +83,34 @@
   align-items: center;
   gap: .25rem .6rem;
   margin-top: .5rem;
-  padding: .7rem .85rem;
-  border-radius: .4rem;
-  background: var(--color-panel);
+  padding: .55rem .75rem;
+  border-radius: .55rem;
+  background: var(--color-surface);
   font-size: .8rem;
 }
+.release-overview .calendar-day-preview > span { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
+.release-overview .calendar-day-preview > span svg { color: var(--color-positive); margin-inline-end: .3rem; }
 .release-overview .calendar-day-preview .text-link { display: inline-flex; align-items: center; gap: .3rem; }
-.release-overview .overview-project-ranking { max-height: 22rem; overflow-y: auto; padding: .75rem .25rem .2rem; }
-.release-overview .overview-project-ranking a { padding: .28rem 0; }
+.release-overview .activity-details > .metric-panel { background: none; border: 0; padding: 0; }
+.release-overview .activity-details .metric-heading { margin-bottom: .9rem; }
+.overview-distribution-track { display: flex; height: .75rem; margin-bottom: .9rem; overflow: hidden; border-radius: 1rem; }
+.overview-distribution-track i { background: var(--color-chart); }
+.overview-distribution-track i:nth-child(4n + 2) { background: var(--color-secondary); }
+.overview-distribution-track i:nth-child(4n + 3) { background: var(--color-positive); }
+.overview-distribution-track i:nth-child(4n) { background: var(--color-muted); }
+.release-overview .overview-project-ranking, .release-overview .overview-recent { display: grid; gap: .75rem; padding: 0; }
+.overview-project-ranking li, .overview-recent li { padding: 1rem; background: var(--color-panel); border-radius: .75rem; }
+.release-overview .overview-project-ranking a { padding: 0; }
 .release-overview .overview-project-ranking a > span { overflow-wrap: anywhere; }
-.release-overview .overview-recent strong { white-space: normal; overflow-wrap: anywhere; }
-.release-overview .overview-recent p {
+.overview-project-ranking small { color: var(--color-muted); font: .6875rem var(--font-data); }
+.overview-recent h3 { margin-block: .35rem; font-size: 1.12rem; font-weight: 650; letter-spacing: -.025em; }
+.overview-record-meta, .overview-record-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; font: .6875rem var(--font-data); color: var(--color-muted); }
+.overview-record-meta span:first-child { color: var(--color-accent); background: var(--color-soft); border-radius: .25rem; padding: .25rem .45rem; }
+.overview-record-actions { margin-top: .85rem; padding-top: .75rem; border-top: 1px solid var(--color-line); }
+.overview-record-actions a { display: inline-flex; gap: .25rem; align-items: center; padding: .3rem .45rem; background: var(--color-surface); border-radius: .25rem; }
+.overview-record-actions a:hover, .overview-recent h3 a:hover { color: var(--color-accent); }
+.overview-secondary-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.3rem; }
+.release-overview .overview-record-excerpt {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -95,10 +123,8 @@
 
 @media (max-width: 600px) {
   .overview-scope .overview-date-filter { position: static; }
-  .overview-scope .overview-period { position: relative; }
+  .overview-scope { position: relative; }
   .release-overview .release-overview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .release-overview .release-overview-stats .overview-stat { min-height: 5rem; }
-  .release-overview .release-overview-stats .overview-stat:nth-child(n) { border-left-width: 0; }
-  .release-overview .release-overview-stats .overview-stat:nth-child(even) { border-left-width: 1px; }
-  .release-overview .release-overview-stats .overview-stat:nth-child(n + 3) { border-top: 1px solid var(--color-line); }
+  .release-overview .activity-calendar { padding: 1rem; }
 }

@@ -1,15 +1,15 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
-  ArrowDown, ArrowUpRight, ChevronRight, FolderKanban, GitBranch, LayoutDashboard, List, LogOut,
-  Menu, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, X,
+  ArrowDown, ArrowUpRight, BookOpen, ChevronRight, FolderKanban, GitBranch, LayoutDashboard, List, LogOut,
+  Menu, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Sun, X,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { signOut } from './api';
 import { authActions, useAppDispatch } from './store';
 import { Brand } from './Brand';
 import { ApiError } from '../shared/api';
-import { usePreference } from '../shared/preferences';
+import { readTheme, usePreference } from '../shared/preferences';
 import { Loading } from '../shared/ui';
 
 const workspaceLinks = [
@@ -17,6 +17,7 @@ const workspaceLinks = [
   { to: '/projects', label: 'Projects', icon: FolderKanban },
   { to: '/sessions', label: 'Sessions', icon: List },
   { to: '/journey', label: 'Journey', icon: GitBranch },
+  { to: '/knowledge', label: 'Knowledge Hub', icon: BookOpen },
 ];
 
 const commands = [
@@ -28,8 +29,8 @@ const commands = [
 ];
 
 const recordPages = new Map(Object.entries({
-  analytics: 'Analytics', challenges: 'Challenges', github: 'GitHub', insights: 'Insights',
-  learning: 'Learning', reflection: 'Reflection', reports: 'Reports', roadmap: 'Roadmap',
+  analytics: 'Analytics', github: 'GitHub', insights: 'Insights',
+  learning: 'Learning', reports: 'Reports', roadmap: 'Roadmap',
   search: 'Search', timeline: 'Daily Timeline',
 }));
 
@@ -114,6 +115,7 @@ export function Workspace({ owner }: { owner: string }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const [sidebar, setSidebar] = usePreference('sidebar', readSidebar);
+  const [theme, setTheme] = usePreference('theme', readTheme);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const { parent, title } = pageTrail(pathname);
@@ -203,7 +205,7 @@ export function Workspace({ owner }: { owner: string }) {
     }
   }
 
-  return <div className="workspace" data-sidebar={sidebar} data-mobile-open={mobileOpen}>
+  return <div className="workspace" data-sidebar={sidebar} data-mobile-open={mobileOpen} data-page={pathname.split('/')[1]}>
     <a className="skip-link" href="#main-content" inert={mobileOpen}>Skip to content</a>
     {mobileOpen && <div className="mobile-scrim" aria-hidden="true" onClick={() => dismissNavigation()} />}
     <aside className="sidebar" id="workspace-navigation" role={mobileOpen ? 'dialog' : undefined}
@@ -214,24 +216,33 @@ export function Workspace({ owner }: { owner: string }) {
           <X size={18} aria-hidden="true" />
         </button>
       </div>
-      <Link to="/sessions/new" title="New Session" aria-label="New Session" className="button primary sidebar-action"
-        aria-current={pathname === '/sessions/new' ? 'page' : undefined} onClick={() => dismissNavigation('/sessions/new')}>
-        <NotebookPen size={16} aria-hidden="true" /><span>New Session</span><Plus size={15} className="sidebar-action-plus" aria-hidden="true" />
-      </Link>
       <nav className="app-nav" aria-label="Workspace navigation">
         {workspaceLinks.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} title={label} aria-label={label}
-          aria-current={pathname === '/sessions/new' && to === '/sessions' ? false : 'page'} onClick={() => dismissNavigation(to)}>
+          onClick={() => dismissNavigation(to)}>
             <Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>
           </NavLink>)}
       </nav>
+      <Link to="/sessions/new" title="New Session" aria-label="New Session" className="button primary sidebar-action"
+        onClick={() => dismissNavigation('/sessions/new')}>
+        <Plus size={17} aria-hidden="true" /><span>New Session</span>
+      </Link>
       <div className="sidebar-account">
-        <NavLink className="icon-button" to="/settings" title="Settings" aria-label="Settings" onClick={() => dismissNavigation('/settings')}>
-          <Settings2 size={17} aria-hidden="true" />
-        </NavLink>
-        <span className="account-avatar" aria-hidden="true">{owner.slice(0, 1).toUpperCase()}</span>
-        <span className="account-name" title={owner}>{owner}</span>
-        <button type="button" className="icon-button" aria-label="Sign out" title="Sign out" disabled={busy}
-          onClick={() => void logout()}><LogOut aria-hidden="true" size={17} /></button>
+        <div className="sidebar-preferences">
+          <span className="workspace-owner-label"><i aria-hidden="true" /> Private workspace</span>
+          <button type="button" className="icon-button" aria-label="Toggle light and dark theme" title="Toggle theme"
+            onClick={() => setTheme(getComputedStyle(document.documentElement).colorScheme === 'dark' ? 'light' : 'dark')}>
+            {theme === 'light' ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+          </button>
+          <NavLink className="icon-button" to="/settings" title="Settings" aria-label="Settings" onClick={() => dismissNavigation('/settings')}>
+            <Settings2 size={17} aria-hidden="true" />
+          </NavLink>
+        </div>
+        <div className="sidebar-owner">
+          <span className="account-avatar" aria-hidden="true">{owner.slice(0, 1).toUpperCase()}</span>
+          <span className="account-name" title={owner}>{owner}</span>
+          <button type="button" className="icon-button" aria-label="Sign out" title="Sign out" disabled={busy}
+            onClick={() => void logout()}><LogOut aria-hidden="true" size={17} /></button>
+        </div>
       </div>
       {failure && <p className="inline-error" role="alert">{failure}</p>}
     </aside>
@@ -249,8 +260,9 @@ export function Workspace({ owner }: { owner: string }) {
           <strong aria-current="page">{title}</strong>
         </nav>
         <button type="button" className="top-search" aria-label="Open global search and command palette" onClick={() => setCommandOpen(true)}>
-          <Search size={17} aria-hidden="true" /><span>Search records</span><kbd>Ctrl K</kbd>
+          <Search size={16} aria-hidden="true" /><span>Quick jump…</span><kbd>Ctrl K</kbd>
         </button>
+        <Link to="/settings" className="top-owner account-avatar" title={owner} aria-label="Owner account settings">{owner.slice(0, 1).toUpperCase()}</Link>
         <Link className="button primary mobile-new-session" aria-label="New Session" to="/sessions/new" title="New Session">
           <NotebookPen size={17} aria-hidden="true" />
         </Link>

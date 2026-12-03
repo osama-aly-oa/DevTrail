@@ -12,8 +12,9 @@ import { createDevelopmentSessionRepository, createProjectRepository, domainOper
 import { mountAttachments } from './attachments.ts';
 import { mountGrowth } from './growth.ts';
 import { mountViews } from './views.ts';
-import { createJourney, stationKey } from './journey.ts';
+import { createJourney, journeyActivity, stationKey } from './journey.ts';
 import { getOverview } from './analytics.ts';
+import { getKnowledge, knowledgeQuery } from './knowledge.ts';
 import { contextDto, githubSelection } from '../integrations/github-context.ts';
 import type { GithubContext } from '../integrations/github-context.ts';
 import { aiSignal, generatedFields, repoIdsByField } from './ai.ts';
@@ -37,7 +38,6 @@ const sessionBody = z.strictObject({
   durationMinutes: z.number().int().min(1).max(1440).nullable().optional(),
   status: sessionStatus.optional(),
   workSummary: boundedText(5_000),
-  workFocus: optionalText(240).optional(),
   learningNotes: optionalText(5_000).optional(),
   technicalDecisions: optionalText(5_000).optional(),
   challenges: optionalText(5_000).optional(),
@@ -83,6 +83,10 @@ export function createDomainRouter(config: Config, database: Database, sessions:
   const read = [...transport, sessions.middleware, requireAuthentication, rejectBody];
   const write = [...transport, requireOrigin(config.origin), sessions.middleware, requireAuthentication, requireCsrf];
   const writeJson = [...write, requireJson, parseJson];
+
+  router.get('/knowledge', ...read, async (request, response) => {
+    response.json(await getKnowledge(database, parse(knowledgeQuery, request.query, 'query')));
+  });
 
   router.get('/projects', ...read, async (request, response) => {
     response.json(await projects.list(parse(projectList, request.query, 'query')));
@@ -158,7 +162,7 @@ export function createDomainRouter(config: Config, database: Database, sessions:
     response.status(204).end();
   });
 
-  const journeyScope = { projectId: id.optional(), mode: z.enum(['daily', 'weekly']) };
+  const journeyScope = { projectId: id.optional(), mode: z.enum(['daily', 'weekly']), activity: journeyActivity.optional() };
   router.get('/projects/:projectId/evolution', ...read, async (request, response) => {
     parse(emptyObject, request.query, 'query');
     const { projectId } = parse(z.strictObject({ projectId: id }), request.params, 'path');

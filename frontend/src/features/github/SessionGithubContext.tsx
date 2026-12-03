@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { ChevronDown, GitBranch, GitFork } from 'lucide-react';
 import { Field, Failure, Loading } from '../../shared/ui';
 import { useResource } from '../../shared/useResource';
@@ -150,12 +151,13 @@ function RepositoryContext({ projectId, onChange }: { projectId: string; onChang
   </>;
 }
 
-export function SessionGithubContext({ projectId, selection, savedContext, onChange }: {
+export function SessionGithubContext({ projectId, selection, savedContext, detailsRef, onChange }: {
   projectId: string; selection?: GitHubSelection; savedContext?: SavedContext;
+  detailsRef?: RefObject<HTMLDetailsElement | null>;
   onChange: (selection: GitHubSelection | undefined) => void;
 }) {
   const [opened, setOpened] = useState(false);
-  return <details className="studio-tool" onToggle={event => { if (event.currentTarget.open) setOpened(true); }}>
+  return <details ref={detailsRef} className="studio-tool" onToggle={event => { if (event.currentTarget.open) setOpened(true); }}>
     <summary><GitFork size={19} aria-hidden="true" /> <span><span>GitHub context</span>
       <small>{selection ? `${selection.commitShas.length} ${selection.commitShas.length === 1 ? 'commit' : 'commits'} selected` :
         savedContext ? 'Saved branch and commits available' : 'Attach a branch and relevant commits'}</small>

@@ -1,22 +1,30 @@
 .session-editor {
   container: studio / inline-size;
-  gap: clamp(.85rem, 1.6vw, 1.35rem);
+  gap: 1.5rem;
 }
+.studio-reference-heading .page-header { margin-bottom: 1.5rem; }
+.studio-reference-heading h1 { font-size: clamp(1.75rem, 4vw, 2.25rem); font-weight: 650; letter-spacing: -.035em; }
+.studio-reference-heading .back-link { color: var(--color-positive); }
 
 .studio-surface, .studio-tool {
   min-width: 0;
-  border: 1px solid var(--color-line);
-  border-radius: .9rem;
+  border: 1px solid transparent;
+  border-radius: .75rem;
   background: var(--color-surface);
 }
 
-.studio-session-context, .studio-writing { padding: clamp(1rem, 2vw, 1.5rem); }
+.studio-session-context, .studio-writing-card { padding: 1rem; }
 .studio-section-header { display: flex; align-items: center; justify-content: space-between; gap: .65rem; margin-bottom: 1rem; }
 .studio-section-header h2 { display: flex; align-items: center; gap: .55rem; font-size: 1.05rem; font-weight: 720; letter-spacing: -.02em; }
 .studio-section-header svg { color: var(--color-accent); flex: none; }
-.studio-context-grid { grid-template-columns: minmax(0, 1.65fr) repeat(2, minmax(0, 1fr)); }
+.session-editor .studio-context-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.studio-branch-field .button { width: 100%; min-width: 0; min-height: 2.65rem; justify-content: start; background: var(--color-panel); font-weight: 500; }
+.studio-branch-field .button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-branch-field svg { color: var(--color-secondary); }
 .studio-session-context .field :is(input, select), .studio-writing .field :is(input, textarea) { background: var(--color-panel); }
 .studio-session-context .field :is(input, select) { min-height: 2.65rem; }
+.studio-session-context .field label, .studio-writing label { font: 600 .6875rem/1.35 var(--font-data); text-transform: uppercase; letter-spacing: .035em; }
+.studio-session-context .field :is(input, select), .studio-writing .field :is(input, textarea) { border-color: var(--color-line); }
 .studio-applied {
   display: flex;
   flex-wrap: wrap;
@@ -31,19 +39,11 @@
 .studio-applied span { display: inline-flex; align-items: center; gap: .45rem; }
 .studio-applied svg { flex: none; color: var(--color-accent); }
 
-.studio-workspace { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(18rem, 1fr); gap: inherit; align-items: start; }
-.studio-writing-core, .studio-writing-notes, .studio-tools { display: grid; align-content: start; gap: 1rem; min-width: 0; }
-.studio-writing-core input[name="title"] { min-height: 3rem; font-size: 1.05rem; font-weight: 650; }
+.studio-workspace { display: grid; grid-template-columns: minmax(0, 2.08fr) minmax(15rem, 1fr); gap: 1.5rem; align-items: start; }
+.studio-writing, .studio-tools { display: grid; align-content: start; gap: 1.5rem; min-width: 0; }
 .studio-writing textarea { line-height: 1.6; }
 .studio-writing .field :is(input, textarea) { scroll-margin: 4.6rem 0 6rem; }
-.studio-writing-notes {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 1.25rem;
-  padding-top: 1.15rem;
-  border-top: 1px solid var(--color-line);
-}
-.studio-writing-notes > :first-child { grid-column: 1 / -1; }
-.studio-tools { gap: .8rem; }
+.studio-tools { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: .75rem; align-items: start; padding: 1rem; background: var(--color-panel); border-radius: .75rem; }
 .studio-tool { overflow-wrap: anywhere; }
 .studio-tool summary, .studio-metadata summary, .studio-branch-create summary {
   cursor: pointer;
@@ -117,21 +117,21 @@
 .studio-current-text p { white-space: pre-wrap; }
 .studio-proposed-text { background: var(--color-soft); }
 .studio-proposal :is(.studio-current-text, .studio-proposed-text) > small { color: var(--color-muted); font-weight: 670; }
-.studio-metadata { margin-top: 1.25rem; padding: 0 .75rem; }
+.studio-metadata { padding: 0 .75rem; }
 .studio-metadata > summary { min-height: 2.75rem; margin-inline: -.75rem; padding-inline: .75rem; border-radius: .55rem; }
-.studio-metadata[open] { display: grid; gap: .85rem; padding-bottom: .85rem; }
 .studio-metadata[open] > summary { border-bottom: 1px solid var(--color-line); }
+.studio-metadata-content { display: grid; gap: 1.15rem; padding-block: .95rem 1rem; }
+.studio-metadata .v2-option-field legend { margin-bottom: .65rem; }
+.studio-metadata .v2-option-chips { row-gap: .55rem; }
 
 .studio-dock {
-  position: sticky;
   z-index: 3;
-  bottom: .65rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: .55rem 1rem;
-  padding: .7rem .9rem;
+  padding: .95rem 1rem;
   border-color: var(--color-input);
   box-shadow: 0 5px 22px color-mix(in srgb, #080612 14%, transparent);
 }
@@ -144,16 +144,13 @@
 
 @container studio (max-width: 740px) {
   .studio-workspace { grid-template-columns: minmax(0, 1fr); }
-  .studio-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .session-editor .studio-context-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container studio (max-width: 525px) {
-  .studio-context-grid, .studio-writing-notes, .studio-tools, .studio-metadata-grid { grid-template-columns: minmax(0, 1fr); }
-  .studio-dock { bottom: .35rem; padding: .5rem .65rem; }
+  .session-editor .studio-context-grid, .studio-tools, .studio-metadata-grid { grid-template-columns: minmax(0, 1fr); }
+  .studio-dock { padding: .5rem .65rem; }
   .studio-dock .form-actions { gap: .35rem; justify-content: start; }
   .studio-dock .button { padding-inline: .45rem; min-height: 2.5rem; }
-}
-@container studio (max-width: 355px) {
-  .studio-dock { position: static; }
 }
 
 @media (max-width: 480px) {

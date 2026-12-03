@@ -66,8 +66,8 @@ export function NewSessionPage() {
   const [search] = useSearchParams();
   const initialProject = search.get('projectId') ?? undefined;
   return <>
-    <PageHeader title="Log a session" description="Capture the work and decisions you’ll want to revisit."
-      overline={<Link className="back-link" to="/sessions">Sessions</Link>} />
+    <div className="studio-reference-heading"><PageHeader title="AI-Assisted Session Studio"
+      overline={<Link className="back-link design-eyebrow" to="/sessions">Studio / New session</Link>} /></div>
     <SessionFormWithProjects key={initialProject} initialProject={initialProject} />
   </>;
 }
@@ -81,7 +81,8 @@ export function EditSessionPage() {
   const { result, retry } = useResource(load);
 
   return <>
-    <PageHeader title="Edit session" overline={<Link className="back-link" to="/sessions">Sessions</Link>} />
+    <div className="studio-reference-heading"><PageHeader title="AI-Assisted Session Studio"
+      overline={<Link className="back-link design-eyebrow" to="/sessions">Studio / Session {sessionId}</Link>} /></div>
     {result.status === 'loading' && <Loading>Loading session…</Loading>}
     {result.status === 'error' && <Failure message={result.error.message}
       retry={result.error.status === 404 ? undefined : retry} />}

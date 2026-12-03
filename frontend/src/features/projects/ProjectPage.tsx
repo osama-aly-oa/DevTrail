@@ -1,13 +1,15 @@
-import { useCallback, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, ChevronDown, FileText, GitFork, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { ArrowRight, ArrowUpRight, GitFork, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../../shared/api';
-import { displayTimestamp, isId, todayInIstanbul } from '../../shared/domain';
+import { displayDate, displayTimestamp, isId, todayInIstanbul } from '../../shared/domain';
 import { ConfirmDelete, Failure, Field, Loading, Notice, PageHeader } from '../../shared/ui';
 import { useResource } from '../../shared/useResource';
-import { ChallengeWorkspace, LearningPractice, LearningWorkspace, MilestoneWorkspace } from '../growth/GrowthPages';
-import { dateLabel, dateRange, finalizedSessionsPath, formatDuration, listPage, metrics, overviewMetrics, overviewPath, shiftDate, weekStart } from '../overview/data';
+import { LearningPractice } from '../growth/GrowthPages';
+import { HistoricalEvidence } from '../sessions/HistoricalEvidence';
+import { dateLabel, dateRange, finalizedSessionsPath, formatDuration, metrics, overviewMetrics, overviewPath, shiftDate, weekStart } from '../overview/data';
 import type { Breakdown, OverviewMetrics } from '../overview/data';
+import { getAllSessions, sessionTitle } from '../sessions/api';
 import { SessionHistory } from '../sessions/SessionHistory';
 import { associateRepository, disconnectRepository, getGitHubActivity, getGitHubRepository } from '../github/api';
 import { GitHubActivityLinks } from '../github/GitHubPicker';
@@ -19,10 +21,9 @@ import '../v2/features.css';
 import './projects.css';
 
 const tabs = {
-  journey: 'Project overview', analytics: 'Analytics', github: 'GitHub',
+  journey: 'Project Overview', analytics: 'Analytics', github: 'GitHub', learning: 'Learning Outcomes',
+  challenges: 'Challenges',
 } as const;
-const historicalTabs = { milestones: 'Roadmap', challenges: 'Challenges', learning: 'Learning outcomes', insights: 'Insights' } as const;
-const allTabs = { ...tabs, ...historicalTabs };
 
 function ProjectActivity({ data, projectId, today }: { data: OverviewMetrics; projectId: string; today: string }) {
   const currentWeek = weekStart(today);
@@ -203,24 +204,22 @@ function ProjectGitHub({ projectId }: { projectId: string }) {
   </section>;
 }
 
-function ProjectInsights({ projectId }: { projectId: string }) {
-  const load = useCallback((signal: AbortSignal) => listPage<{ id: string; title: string; updatedAt: string }>(
-    '/insights', signal, { projectId, limit: 8 }), [projectId]);
-  const { result, retry } = useResource(load);
-  return <section className="v2-feature-panel form-stack">
-    <h2 className="v2-panel-title"><FileText size={19} aria-hidden="true" /> Project insights</h2>
-    <div className="v2-row-actions">
-      <Link className="button primary" to={'/insights?projectId=' + projectId}>Open insights workspace</Link>
-      <Link className="button secondary" to={'/reports?projectId=' + projectId}>Create a project report</Link>
-    </div>
-    {result.status === 'loading' && <Loading>Loading saved insights…</Loading>}
-    {result.status === 'error' && <Failure message={result.error.message} retry={retry} />}
-    {result.status === 'ready' && (result.data.data.length
-      ? <ul className="v2-record-list">{result.data.data.map(insight => <li key={insight.id}>
-        <Link className="text-link" to={'/insights?record=' + insight.id}>{insight.title}</Link>
-        <small>{displayTimestamp(insight.updatedAt)}</small>
-      </li>)}</ul>
-      : <p className="v2-help">No insights have been saved for this project.</p>)}
+function ProjectChallenges({ projectId }: { projectId: string }) {
+  const load = useCallback((signal: AbortSignal) => getAllSessions({ projectId, status: 'final', sort: 'newest' }, signal), [projectId]);
+  const { result, retry } = useResource(load, true);
+  if (result.status === 'loading') return <Loading>Loading project challenges…</Loading>;
+  if (result.status === 'error') return <Failure message={result.error.message} retry={retry} />;
+
+  const related = result.data.filter(session => session.challenges?.trim());
+  return <section className="v2-feature-panel v2-practice project-challenges" aria-labelledby="project-challenges-heading">
+    <div className="v2-panel-title"><TriangleAlert size={19} aria-hidden="true" /><h2 id="project-challenges-heading">Technical challenges</h2></div>
+    <p className="v2-help">Revisit challenges recorded in this project’s finalized sessions.</p>
+    <h3>Related sessions</h3>
+    {related.length ? <ul className="v2-record-list">{related.map(session => <li key={session.id}>
+      <Link className="text-link" to={'/sessions/' + session.id}>{sessionTitle(session)}</Link>
+      <small><time dateTime={session.sessionDate}>{displayDate(session.sessionDate)}</time></small>
+      <p className="card-preview">{session.challenges}</p>
+    </li>)}</ul> : <p className="v2-help">Record a challenge in a finalized session to build this history.</p>}
   </section>;
 }
 
@@ -228,18 +227,9 @@ function ProjectDetail({ project }: { project: Project }) {
   const navigate = useNavigate();
   const [search] = useSearchParams();
   const requested = search.get('tab') ?? '';
-  const tab = Object.hasOwn(allTabs, requested) ? requested as keyof typeof allTabs : 'journey';
-  const isHistorical = Object.hasOwn(historicalTabs, tab);
-  const historyMenu = useRef<HTMLDetailsElement>(null);
+  const tab = Object.hasOwn(tabs, requested) ? requested as keyof typeof tabs : 'journey';
   const [confirming, setConfirming] = useState(false);
   const path = '/projects/' + project.id;
-
-  function closeHistoryMenu() {
-    const menu = historyMenu.current;
-    if (!menu?.open) return;
-    menu.open = false;
-    menu.querySelector('summary')?.focus();
-  }
 
   async function remove() {
     await deleteProject(project.id);
@@ -259,15 +249,6 @@ function ProjectDetail({ project }: { project: Project }) {
       <nav className="v2-project-tabs" aria-label="Project workspace">
         {Object.entries(tabs).map(([key, label]) => <Link key={key} to={key === 'journey' ? path : path + '?tab=' + key}
           aria-current={tab === key ? 'page' : undefined}>{label}</Link>)}
-        <details ref={historyMenu} className="project-history-menu" data-active={isHistorical || undefined}
-          onKeyDown={event => { if (event.key === 'Escape') closeHistoryMenu(); }}>
-          <summary>{isHistorical ? historicalTabs[tab as keyof typeof historicalTabs] : 'Historical records'}
-            <ChevronDown size={14} aria-hidden="true" /></summary>
-          <div className="surface project-history-links">
-            {Object.entries(historicalTabs).map(([key, label]) => <Link key={key} to={path + '?tab=' + key} onClick={closeHistoryMenu}
-              aria-current={tab === key ? 'page' : undefined}>{label}</Link>)}
-          </div>
-        </details>
       </nav>
       {tab === 'journey' && <>
         <ProjectSummary project={project} />
@@ -275,6 +256,7 @@ function ProjectDetail({ project }: { project: Project }) {
           <h2 id="project-history-heading" className="section-heading">Session history</h2>
           <SessionHistory project={project} />
         </section>
+        <HistoricalEvidence key={project.id} projectId={project.id} />
         <div className="project-delete-action">
           <button type="button" className="button danger-outline" onClick={() => setConfirming(true)}>
             <Trash2 aria-hidden="true" size={16} /> Delete project
@@ -282,16 +264,11 @@ function ProjectDetail({ project }: { project: Project }) {
         </div>
       </>}
       {tab === 'analytics' && <ProjectAnalytics projectId={project.id} />}
-      {tab === 'milestones' && <MilestoneWorkspace projectId={project.id} />}
-      {tab === 'challenges' && <ChallengeWorkspace projectId={project.id} />}
-      {tab === 'learning' && <div className="v2-page-sections">
-        <LearningPractice projectId={project.id} />
-        <section><h2 className="section-heading">Learning goals</h2><LearningWorkspace projectId={project.id} /></section>
-      </div>}
       {tab === 'github' && <ProjectGitHub projectId={project.id} />}
-      {tab === 'insights' && <ProjectInsights projectId={project.id} />}
+      {tab === 'learning' && <div className="v2-page-sections"><LearningPractice projectId={project.id} /></div>}
+      {tab === 'challenges' && <div className="v2-page-sections"><ProjectChallenges projectId={project.id} /></div>}
       {confirming && <ConfirmDelete title="Delete project?" action="Delete project"
-        message={'Permanently delete “' + project.name + '”? Remove its sessions, milestones, and challenges first.'}
+        message={'Permanently delete “' + project.name + '”? Projects with dependent records are protected.'}
         onConfirm={remove} onDismiss={() => setConfirming(false)} />}
     </>
   );

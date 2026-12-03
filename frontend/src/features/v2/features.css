@@ -219,8 +219,7 @@
 .v2-bar-row > span[aria-hidden] { height: .4rem; border-radius: 2rem; background: var(--color-line); }
 .v2-bar-row i { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); }
 .v2-bar-row strong { min-width: 2.3rem; text-align: end; }
-.v2-practice, .v2-practice-trend { display: grid; gap: .7rem; }
-.v2-practice-trend { max-width: 42rem; }
+.v2-practice { display: grid; gap: .7rem; }
 
 .v2-growth-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: .65rem; }
 .v2-growth-toolbar .field { flex: 1 1 9.5rem; max-width: 19rem; }

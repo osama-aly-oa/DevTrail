@@ -79,9 +79,10 @@ function upstreamData<T>(schema: z.ZodType<T>, value: unknown) {
 export function createGithubClient(token: string | undefined, fetcher = fetch, writeToken?: string) {
   let rateLimitedUntil = 0;
 
-  async function get(path: string, signal: AbortSignal, emptyRepository = false, write?: { ref: string; sha: string }) {
+  async function get(path: string, callerSignal: AbortSignal, emptyRepository = false, write?: { ref: string; sha: string }) {
     const now = Date.now();
     if (rateLimitedUntil > now) throw new GithubRateLimitError(Math.ceil((rateLimitedUntil - now) / 1_000));
+    const signal = write ? callerSignal : AbortSignal.any([callerSignal, AbortSignal.timeout(5_000)]);
     let response: Response;
     let body: unknown;
     const origin = 'https://api.github.com';
@@ -112,7 +113,7 @@ export function createGithubClient(token: string | undefined, fetcher = fetch, w
       } else {
         void response.body?.cancel().catch(() => {});
       }
-    } catch {
+    } catch (error) {
       if (signal.aborted) throw new HttpError(504, 'GITHUB_TIMEOUT', 'The GitHub request timed out. Try again.');
       throw new HttpError(502, 'GITHUB_UNAVAILABLE', 'DevTrail could not reach GitHub. Try again later.');
     }
@@ -177,15 +178,6 @@ export function createGithubClient(token: string | undefined, fetcher = fetch, w
     })), hasMore: result.hasNext };
   }
 
-  async function commitEvidence(repo: Coordinates, commitSha: string, signal: AbortSignal) {
-    const result = await get(gitPath(repo) + '/commits/' + sha.parse(commitSha), signal);
-    const item = upstreamData(z.object({ sha, commit: z.object({ message: z.string() }),
-      files: z.array(z.object({ filename: z.string(), patch: z.string().optional() })).optional(),
-    }), result.body);
-    if (item.sha !== commitSha) throw new HttpError(502, 'GITHUB_INVALID_DATA', 'GitHub returned an unexpected commit.');
-    return { message: cleanText(item.commit.message, 1000), files: item.files ?? [], partial: result.hasNext };
-  }
-
   async function createBranch(repo: Coordinates, name: string, startSha: string, signal: AbortSignal) {
     if (!writeToken) throw new HttpError(403, 'GITHUB_WRITE_UNAVAILABLE', 'Branch creation is disabled.');
     const ref = 'refs/heads/' + branchName.parse(name);
@@ -230,5 +222,5 @@ export function createGithubClient(token: string | undefined, fetcher = fetch, w
     return { activity: [...unique.values()], truncated: foundCommits.hasNext || foundPulls.hasNext };
   }
 
-  return { metadata, activity, branches, head, branchCommits, commitEvidence, createBranch };
+  return { metadata, activity, branches, head, branchCommits, createBranch };
 }

@@ -11,10 +11,10 @@ import { useResource } from '../../shared/useResource';
 import { getProjectOptions } from '../projects/api';
 import { categories } from '../sessions/api';
 import {
-  dateLabel, dateRange, finalizedSessionsPath, formatDuration, groupActivity, listAll, listPage, metrics, presets,
-  shiftDate, shortMonth, timelineLink, weekStart, overviewMetrics,
+  dateLabel, dateRange, defaultOverviewPeriod, finalizedSessionsPath, formatDuration, groupActivity, listAll, listPage, metrics, presets,
+  shiftDate, shortMonth, timelineLink, weekStart, overviewMetrics, getInsightPreview,
 } from './data';
-import type { Breakdown, ChallengeRecord, Dated, EventCount, Metrics, MilestoneRecord, ProjectRecord, SessionRecord } from './data';
+import type { Breakdown, Dated, EventCount, Metrics, MilestoneRecord, ProjectRecord, SessionRecord } from './data';
 import './overview.css';
 
 const dateLimit = 366;
@@ -93,6 +93,14 @@ function lastOfMonth(value: string) {
 
 const calendarMoves: Readonly<Record<string, number>> = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 };
 
+function ActivityLegend() {
+  return <div className="heat-legend" role="group" aria-label="Finalized sessions per day">
+    {['0 sessions', '1 session', '2 sessions', '3 sessions', '4+ sessions'].map((label, level) => <span key={label}>
+      <i className="heat-cell" data-level={level} aria-hidden="true" />{label}
+    </span>)}
+  </div>;
+}
+
 function Heatmap({ days, to, from, projectId, finalizedOnly }: {
   days: Dated[]; to: string; from: string; projectId?: string; finalizedOnly?: boolean;
 }) {
@@ -115,8 +123,8 @@ function Heatmap({ days, to, from, projectId, finalizedOnly }: {
   const last = shiftDate(weekStart(to), 6);
   const cells: string[] = [];
   for (let day = start; day <= last; day = shiftDate(day, 1)) cells.push(day);
-  const peak = Math.max(1, ...days.map(day => day.sessions));
   const weeks = cells.length / 7;
+  const weekStarts = cells.filter((_, index) => index % 7 === 0);
   const preview = hoveredDay ?? focusedDay;
   const previewCount = byDay.get(preview)?.sessions ?? 0;
   const crossesYear = from.slice(0, 4) !== to.slice(0, 4);
@@ -130,19 +138,22 @@ function Heatmap({ days, to, from, projectId, finalizedOnly }: {
   }
 
   return <>
-    {finalizedOnly && <p id={helpId} className="calendar-keyboard-help">Use the arrow keys to move between days.</p>}
+    {finalizedOnly && <p id={helpId} hidden>Use the arrow keys to move between days.</p>}
     <div ref={scroller} className={'heatmap-scroller' + (finalizedOnly ? ' release-heatmap' : '')}
       tabIndex={finalizedOnly ? undefined : 0} role="group" aria-label="Contribution calendar"
       aria-describedby={finalizedOnly ? helpId : undefined}>
-    <div className="heatmap-wrap" style={{ '--weeks': weeks, '--day-size': weeks <= 8 ? '1.5rem' : '1rem' } as React.CSSProperties}>
+    <div className="heatmap-wrap" style={{ '--weeks': weeks } as React.CSSProperties}>
       {finalizedOnly && <div className="heatmap-weekdays" aria-hidden="true"><span>Mon</span><span>Wed</span><span>Fri</span></div>}
-      <div className="heatmap-months" aria-hidden="true">{cells.filter((_, index) => index % 7 === 0).map((week, index) =>
-        <span key={week}>{(index === 0 || cells[index * 7 - 7]?.slice(0, 7) !== week.slice(0, 7))
-          ? dateLabel(index === 0 && week < from ? from : week, shortMonth) : ''}</span>)}</div>
+      <div className="heatmap-months" aria-hidden="true">{weekStarts.map((week, index) => {
+        const previous = weekStarts[index - 1];
+        const previousDate = finalizedOnly && previous && previous < from ? from : previous;
+        return <span key={week}>{(index === 0 || previousDate?.slice(0, 7) !== week.slice(0, 7))
+          ? dateLabel(index === 0 && week < from ? from : week, shortMonth) : ''}</span>;
+      })}</div>
       <div className="heatmap">{cells.map(date => {
         if (date > to || date < from) return <span key={date} className="heat-cell blank" />;
         const sessions = byDay.get(date)?.sessions ?? 0;
-        const level = sessions ? Math.max(1, Math.ceil(sessions * 4 / peak)) : 0;
+        const level = Math.min(4, sessions);
         const label = (crossesYear ? dateLabel(date, fullRangeDate) : dateLabel(date)) + ', ' + sessions + ' ' + pluralSessions(sessions);
         const params = { from: date, to: date, ...(projectId ? { projectId } : {}) };
         return <Link className="heat-cell" key={date} data-level={level} data-day={date} title={label} aria-label={label}
@@ -157,7 +168,7 @@ function Heatmap({ days, to, from, projectId, finalizedOnly }: {
     </div>
     </div>
     {finalizedOnly && <div className="calendar-day-preview">
-      <span><time dateTime={preview}>{displayDate(preview)}</time> · {previewCount} {previewCount === 1 ? 'session' : 'sessions'}</span>
+      <span><CalendarDays size={17} aria-hidden="true" /><time dateTime={preview}>{displayDate(preview)}</time> · {previewCount} {pluralSessions(previewCount)}</span>
       {previewCount > 0 && <Link className="text-link" to={finalizedSessionsPath({ from: preview, to: preview, projectId })}>
         View day <ArrowRight size={14} aria-hidden="true" /></Link>}
     </div>}
@@ -223,7 +234,6 @@ function AnalyticsPanels({ data, from, to, projectId, dedicated, technology, cat
       <Stat icon={FolderKanban} label="Active projects" value={number.format(totals.activeProjects)} detail={totals.completedProjects + ' completed'} />
       <Stat icon={Flame} label="Current streak" value={totals.currentStreak + (totals.currentStreak === 1 ? ' day' : ' days')}
         detail={'Longest · ' + totals.longestStreak + (totals.longestStreak === 1 ? ' day' : ' days')} />
-      <Stat icon={Target} label="Challenges solved" value={number.format(totals.challengesSolved)} detail="Resolved in period" />
       <Stat icon={Code2} label="Technologies" value={number.format(totals.technologies)} detail="Practiced in period" />
     </div>
     <div className="metric-grid">
@@ -247,7 +257,7 @@ function AnalyticsPanels({ data, from, to, projectId, dedicated, technology, cat
       {heat.result.status === 'ready' && <Heatmap days={heat.result.data.days} from={shiftDate(to, -363)} to={to} projectId={projectId} />}
       {heat.result.status === 'loading' && <div className="metric-skeleton" role="status">Loading contributions…</div>}
       {heat.result.status === 'error' && <Failure message={heat.result.error.message} retry={heat.retry} />}
-      <div className="heat-legend"><span>Fewer sessions</span>{[0, 1, 2, 3, 4].map(level => <i className="heat-cell" data-level={level} key={level} />)}<span>More sessions</span></div>
+      <ActivityLegend />
     </Panel>
     {dedicated && <>
       <div className="metric-grid secondary-metric-grid">
@@ -267,7 +277,6 @@ function AnalyticsPanels({ data, from, to, projectId, dedicated, technology, cat
           </div>
           <Link className="text-link metric-link" to="/roadmap">View roadmap <ArrowRight size={14} /></Link>
         </Panel>
-        <Panel title="Challenges resolved"><Trend days={eventsAsDays(data.challengeDays)} from={from} to={to} projectId={projectId} count type="challenge" /></Panel>
         <Panel title="GitHub activity"><Trend days={eventsAsDays(data.githubDays)} from={from} to={to} projectId={projectId} count style="line" type="github" /></Panel>
       </div>
     </>}
@@ -276,27 +285,22 @@ function AnalyticsPanels({ data, from, to, projectId, dedicated, technology, cat
 
 function OverviewActivity({ from, to, projectId }: { from: string; to: string; projectId?: string }) {
   const load = useCallback(async (signal: AbortSignal) => {
-    const [sessions, challenges, milestones, insights] = await Promise.all([
+    const [sessions, milestones, insights] = await Promise.all([
       listPage<SessionRecord>('/sessions', signal, { from, to, projectId, status: 'final', limit: 5 }),
-      listPage<ChallengeRecord>('/challenges', signal, { from, to, projectId, status: 'resolved', limit: 4 }),
       listAll<MilestoneRecord>('/milestones', signal, { projectId }),
       listPage<{ id: string; title: string; content: string }>('/insights', signal, { projectId, limit: 1 }),
     ]);
-    return { sessions: sessions.data, challenges: challenges.data, milestones, insight: insights.data[0] };
+    return { sessions: sessions.data, milestones, insight: insights.data[0] };
   }, [from, to, projectId]);
   const { result, retry } = useResource(load);
   if (result.status === 'loading') return <Loading>Loading recent work…</Loading>;
   if (result.status === 'error') return <Failure message={result.error.message} retry={retry} />;
-  const { sessions, challenges, milestones, insight } = result.data;
+  const { sessions, milestones, insight } = result.data;
   const upcoming = milestones.filter(item => item.status !== 'completed' && item.targetDate && item.targetDate >= todayInIstanbul())
     .sort((a, b) => (a.targetDate ?? '').localeCompare(b.targetDate ?? '')).slice(0, 4);
   const completed = milestones.filter(item => item.completedDate && item.completedDate >= from && item.completedDate <= to);
-  const achievements = [
-    ...challenges.map(item => ({ key: 'challenge-' + item.id, to: '/challenges?record=' + item.id, title: item.title,
-      date: item.resolvedDate, label: 'Challenge resolved' })),
-    ...completed.map(item => ({ key: 'milestone-' + item.id, to: '/roadmap?record=' + item.id, title: item.title,
-      date: item.completedDate, label: 'Milestone completed' })),
-  ].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).slice(0, 4);
+  const achievements = completed.map(item => ({ key: 'milestone-' + item.id, to: '/roadmap?record=' + item.id, title: item.title,
+    date: item.completedDate, label: 'Milestone completed' })).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).slice(0, 4);
   return <div className="metric-grid secondary-metric-grid">
     <Panel title="Recent sessions">
       {sessions.length ? <ul className="activity-rows">{sessions.map(session => <li key={session.id}>
@@ -316,11 +320,11 @@ function OverviewActivity({ from, to, projectId }: { from: string; to: string; p
     <Panel title="Recent achievements">
       {achievements.length ? <ul className="activity-rows">{achievements.map(item => <li key={item.key}><Link to={item.to}>
         <span className="activity-icon"><Zap size={15} /></span><div><strong>{item.title}</strong><small>{item.label}{item.date ? ' · ' + dateLabel(item.date) : ''}</small></div><ArrowUpRight size={14} />
-      </Link></li>)}</ul> : <p className="quiet-empty">Completed milestones and resolved challenges appear here.</p>}
+      </Link></li>)}</ul> : <p className="quiet-empty">Completed milestones appear here.</p>}
     </Panel>
     <Panel title="Insights">
       {insight && <div className="overview-insight"><strong>{insight.title}</strong><p>{insight.content.slice(0, 230)}</p></div>}
-      {!insight && <p className="quiet-empty">Generate a reflection from your recorded development activity.</p>}
+      {!insight && <p className="quiet-empty">Save an insight based on your recorded development activity.</p>}
       <Link className="text-link metric-link" to={insight ? '/insights?record=' + insight.id : '/insights'}><FileText size={14} /> Open insights <ArrowRight size={14} /></Link>
     </Panel>
   </div>;
@@ -447,7 +451,7 @@ function ReleaseOverview() {
   const requestedProject = query.get('projectId') ?? '';
   const projectId = isId(requestedProject) ? requestedProject : undefined;
   const requestedPeriod = Number(query.get('period'));
-  const relativePeriod = presets.find(preset => preset.days === requestedPeriod)?.days ?? 30;
+  const relativePeriod = presets.find(preset => preset.days === requestedPeriod)?.days ?? defaultOverviewPeriod;
   const requestedRange = { from: query.get('from') ?? '', to: query.get('to') ?? '' };
   const isCustom = validOverviewRange(requestedRange);
   const range = isCustom ? requestedRange : dateRange(relativePeriod);
@@ -455,6 +459,8 @@ function ReleaseOverview() {
   const [metric, setMetric] = useState<'time' | 'sessions'>('sessions');
   const load = useCallback((signal: AbortSignal) => overviewMetrics({ from, to, projectId }, signal), [from, to, projectId]);
   const { result, retry } = useResource(load);
+  const insight = useResource(useCallback((signal: AbortSignal) => getInsightPreview({ from, to, projectId }, signal), [from, to, projectId]));
+  const suggestion = insight.result.status === 'ready' ? insight.result.data : null;
   const projects = useResource(getProjectOptions);
   const projectOptions = projects.result.status === 'ready' ? projects.result.data : [];
   const days = result.status === 'ready'
@@ -463,16 +469,18 @@ function ReleaseOverview() {
   const logSession = projectId ? '/sessions/new?' + new URLSearchParams({ projectId }) : '/sessions/new';
 
   function applyProject(id: string) {
-    const next = new URLSearchParams(query);
-    if (id) next.set('projectId', id);
-    else next.delete('projectId');
-    setQuery(next);
+    setQuery(previous => {
+      const next = new URLSearchParams(previous);
+      if (id) next.set('projectId', id);
+      else next.delete('projectId');
+      return next;
+    });
   }
 
   function applyPeriod(period: number | DayRange) {
     const next = new URLSearchParams(projectId ? { projectId } : undefined);
     if (typeof period === 'number') {
-      if (period !== 30) next.set('period', String(period));
+      if (period !== defaultOverviewPeriod) next.set('period', String(period));
     } else {
       next.set('from', period.from);
       next.set('to', period.to);
@@ -481,19 +489,13 @@ function ReleaseOverview() {
   }
 
   return <>
-    <PageHeader title="Overview" description="See when you worked, what you recorded, and where that work took you."
-      actions={<><Link to="/projects/new" className="button secondary"><Plus size={15} aria-hidden="true" /> New project</Link>
-        <Link to={logSession} className="button primary"><Plus size={15} aria-hidden="true" /> Log session</Link></>} />
+    <div className="overview-reference-heading">
+      <span className="design-eyebrow overview-live"><i aria-hidden="true" /> Development activity</span>
+      <PageHeader title="Craft Mastery & Velocity" />
+    </div>
     <div className="overview-scope" role="group" aria-label="Activity scope">
-      <div className="overview-period">
-        <div className="overview-period-actions">
-          <div className="segmented" role="group" aria-label="Activity date range">{presets.map(preset => <button type="button" key={preset.days}
-            aria-pressed={!isCustom && relativePeriod === preset.days} onClick={() => applyPeriod(preset.days)}>{preset.label}</button>)}</div>
-          <OverviewDateFilter range={range} onApply={applyPeriod} custom={isCustom} />
-        </div>
-        <p className="overview-range-label"><time dateTime={from}>{dateLabel(from, fullRangeDate)}</time>
-          {from !== to && <> – <time dateTime={to}>{dateLabel(to, fullRangeDate)}</time></>}</p>
-      </div>
+      <div className="segmented" role="group" aria-label="Activity date range">{presets.map(preset => <button type="button" key={preset.days}
+        aria-pressed={!isCustom && relativePeriod === preset.days} onClick={() => applyPeriod(preset.days)}>{preset.label}</button>)}</div>
       <div className="overview-project-filter">
         <Field label="Project">{bind => <select {...bind} value={projectId ?? ''} onChange={event => applyProject(event.target.value)}>
           <option value="">All projects</option>
@@ -506,6 +508,9 @@ function ReleaseOverview() {
         {projects.result.status === 'error' && <p className="inline-error" role="alert">Projects could not be loaded.{' '}
           <button className="text-link" type="button" onClick={projects.retry}>Retry project options</button></p>}
       </div>
+      <OverviewDateFilter range={range} onApply={applyPeriod} custom={isCustom} />
+      <p className="overview-range-label"><time dateTime={from}>{dateLabel(from, fullRangeDate)}</time>
+        {from !== to && <> – <time dateTime={to}>{dateLabel(to, fullRangeDate)}</time></>}</p>
     </div>
     <div className="overview-content release-overview" aria-busy={result.status === 'loading'}>
       {result.status === 'loading' && <div className="surface metric-skeleton overview-loading" role="status">Loading activity…</div>}
@@ -521,37 +526,40 @@ function ReleaseOverview() {
           <Stat icon={FolderKanban} label="Active projects" value={number.format(result.data.totals.activeProjects)} detail="With finalized activity" />
         </div>
         {!days.length && <Empty title="No finalized sessions in this period.">
-          <Link className="button primary" to={projectOptions.length === 0 && projects.result.status === 'ready' ? '/projects/new' : logSession}>
+          <Link className="button primary" title={suggestion ? 'Mock AI · ' + suggestion.recommendation : undefined}
+            to={projectOptions.length === 0 && projects.result.status === 'ready' ? '/projects/new' : logSession}>
             {projectOptions.length === 0 && projects.result.status === 'ready' ? 'Create a project' : 'Log a session'}</Link>
         </Empty>}
         {days.length > 0 && <>
-          <Panel title="Development activity" detail="Finalized sessions per day" className="activity-calendar">
+          <Panel title="Development activity" className="activity-calendar">
+            <ActivityLegend />
             <Heatmap key={from + to + (projectId ?? '')} days={days} from={from} to={to} projectId={projectId} finalizedOnly />
-            <div className="heat-legend"><span>Fewer sessions</span>{[0, 1, 2, 3, 4].map(level => <i className="heat-cell" data-level={level} key={level} />)}<span>More sessions</span></div>
           </Panel>
           <div className="metric-grid activity-details">
             <Panel title="Project distribution" detail="Share of finalized sessions">
+              <div className="overview-distribution-track" aria-hidden="true">{result.data.byProject.map(row =>
+                <i key={row.projectId} style={{ flexGrow: row.sessionCount }} />)}</div>
               <ol className="rank-list overview-project-ranking">{result.data.byProject.map(row => {
                 const share = row.sessionCount / Math.max(result.data.totals.finalizedSessionCount, 1);
                 return <li key={row.projectId}>
                   <Link to={finalizedSessionsPath({ from, to, projectId: row.projectId })}>
                     <span>{row.projectName}</span><strong>{number.format(row.sessionCount)} {pluralSessions(row.sessionCount)}</strong>
-                    <div className="rank-track" aria-hidden="true"><i style={{ width: share * 100 + '%' }} /></div>
+                    <small>{Math.round(share * 100)}% of sessions</small>
                   </Link>
                 </li>;
               })}</ol>
             </Panel>
             <Panel title="Recent sessions">
-              <ul className="activity-rows overview-recent">{recentSessions.map(session => <li key={session.id}>
-                <Link to={'/sessions/' + session.id} aria-labelledby={'overview-recent-' + session.id}
-                  aria-describedby={'overview-recent-meta-' + session.id}>
-                  <span className="activity-icon"><ListChecks size={15} aria-hidden="true" /></span>
-                  <div><strong id={'overview-recent-' + session.id}>{session.title || session.workSummaryExcerpt || 'Untitled session'}</strong>
-                    <small id={'overview-recent-meta-' + session.id}>{session.projectName} · <time dateTime={session.sessionDate}>{dateLabel(session.sessionDate)}</time></small>
-                    {session.title && session.workSummaryExcerpt && <p dir="auto">{session.workSummaryExcerpt}</p>}</div>
-                  <small>{session.recordedMinutes !== null ? formatDuration(session.recordedMinutes) : <span title="Duration not recorded">—</span>}</small>
-                  <ArrowUpRight size={14} aria-hidden="true" />
-                </Link>
+              <ul className="overview-recent">{recentSessions.map(session => <li key={session.id}>
+                <p className="overview-record-meta"><span>{session.projectName}</span>
+                  {session.recordedMinutes !== null && <span>{formatDuration(session.recordedMinutes)}</span>}
+                  <time dateTime={session.sessionDate}>{dateLabel(session.sessionDate)}</time></p>
+                <h3><Link to={'/sessions/' + session.id}>{session.title || session.workSummaryExcerpt || 'Untitled session'}</Link></h3>
+                {session.title && session.workSummaryExcerpt && <p className="overview-record-excerpt" dir="auto">{session.workSummaryExcerpt}</p>}
+                <div className="overview-record-actions">
+                  <Link to={'/journey?' + new URLSearchParams({ projectId: session.projectId })}>Open Journey <ArrowUpRight size={13} aria-hidden="true" /></Link>
+                  <Link to={'/sessions/' + session.id}>View full session <ArrowUpRight size={13} aria-hidden="true" /></Link>
+                </div>
               </li>)}</ul>
               <Link className="text-link metric-link" to={finalizedSessionsPath({ from, to, projectId })}>
                 All sessions in this period <ArrowRight size={14} aria-hidden="true" />
@@ -570,6 +578,8 @@ function ReleaseOverview() {
         </>}
       </>}
     </div>
+    <div className="overview-secondary-actions"><Link to="/projects/new" className="button secondary"><Plus size={15} aria-hidden="true" /> New project</Link>
+      <Link to={logSession} className="button primary"><Plus size={15} aria-hidden="true" /> Log session</Link></div>
   </>;
 }
 

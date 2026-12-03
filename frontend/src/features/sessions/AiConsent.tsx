@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useResource } from '../../shared/useResource';
 import { getGitHubRepository } from '../github/api';
 import { failureMessage } from '../v2/format';
-import { getConsents, setConsent } from './ai';
+import { getConsents, localDisclosureVersion, setConsent } from './ai';
 import type { AiPurpose } from './ai';
 
 export function AiConsent({ projectId, purpose, marked, onMark }: {
@@ -21,7 +21,7 @@ export function AiConsent({ projectId, purpose, marked, onMark }: {
   const { repo, grants } = result.data;
   const repositoryId = result.data.repo.repositoryId;
   const grant = grants.some(item => item.purpose === purpose && item.repositoryId === repositoryId &&
-    item.revokedAt === null && item.disclosureVersion === 'openai-private-v1');
+    item.provider === 'mock' && item.revokedAt === null && item.disclosureVersion === localDisclosureVersion);
   const use = purpose === 'projectEvolution' ? 'Project Evolution' : 'session documentation';
   async function change(allow: boolean) {
     setBusy(true);
@@ -31,8 +31,8 @@ export function AiConsent({ projectId, purpose, marked, onMark }: {
     finally { setBusy(false); }
   }
   return <div className="v2-option-field">
-    <p>Private source {repo.owner}/{repo.name}. Authorizing this use allows selected evidence to be sent to OpenAI for {use}.
-      Provider retention depends on the configured OpenAI account. You can revoke access for later requests.</p>
+    <p>Private source {repo.owner}/{repo.name}. Authorize Mock AI to use this evidence within DevTrail for {use}.
+      You can revoke access for later requests.</p>
     {onMark && <label><input type="checkbox" checked={marked} onChange={event => onMark(event.target.checked ? repositoryId! : undefined)} />
       My notes contain content from this repository</label>}
     {grant ? <button type="button" className="button secondary" disabled={busy} onClick={() => void change(false)}>Revoke AI authorization</button>

@@ -17,6 +17,7 @@ import type { GithubContext } from './github-context.ts';
 import { activityQuery, connectionBody, createGithubWorkspace, linkBody, repositoryPath, sessionPath } from './github.ts';
 import { aiSignal, consentBody, proposalBody, purpose } from '../domain/ai.ts';
 import type { Ai } from '../domain/ai.ts';
+import { getInsights, insightsQuery } from '../domain/ai-insights.ts';
 
 function integrationLimit(identifier: string, limit: number, windowMs: number) {
   return rateLimit({
@@ -40,7 +41,7 @@ export function createIntegrationRouter(config: Config, database: Database, sess
     parse(emptyObject, request.query, 'query');
     response.json({ data: {
       github: { authenticated: Boolean(config.githubToken), branchWritesConfigured: Boolean(config.githubBranchWriteToken) },
-      ai: { configured: Boolean(config.openAiKey && config.openAiModel) },
+      ai: { configured: ai.configured, mode: 'simulated' },
     } });
   });
 
@@ -125,6 +126,9 @@ export function createIntegrationRouter(config: Config, database: Database, sess
   router.post('/ai/session-proposals', ...writeJson, async (request, response) => {
     parse(emptyObject, request.query, 'query');
     response.json({ data: await ai.proposals(parse(proposalBody, request.body, 'body'), aiSignal(request, response)) });
+  });
+  router.get('/ai/insights', ...read, async (request, response) => {
+    response.json({ data: await getInsights(database, ai.mock, parse(insightsQuery, request.query, 'query')) });
   });
 
   const githubRetryHeader: ErrorRequestHandler = (error: unknown, _request, response, next) => {

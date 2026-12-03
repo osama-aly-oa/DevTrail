@@ -8,17 +8,17 @@ import { createIntegrationRouter } from './integrations/controllers.ts';
 import { errorHandler, notFound } from './middleware/error-handler.ts';
 import { createGithubClient } from './integrations/github-api.ts';
 import { createGithubContext } from './integrations/github-context.ts';
-import { createOpenAi } from './integrations/openai.ts';
+import { createMockAi } from './integrations/mock-ai.ts';
 import { createAi } from './domain/ai.ts';
 
-export function createApp(config: Config, database: Database) {
+export function createApp(config: Config, database: Database, mock = createMockAi()) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustedProxies.length ? config.trustedProxies : false);
   const sessions = createSessionInfrastructure(config, database);
   const github = createGithubClient(config.githubToken, fetch, config.githubBranchWriteToken);
   const githubContext = createGithubContext(database, github, config.sessionSecret);
-  const ai = createAi(database, github, githubContext, createOpenAi(config.openAiKey, config.openAiModel), config.sessionSecret);
+  const ai = createAi(database, githubContext, mock, config.sessionSecret);
 
   app.get('/api/v1/health', (_request, response) => {
     response.status(200).json({ status: 'ok' });
