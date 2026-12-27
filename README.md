@@ -1,25 +1,55 @@
+<div align="center">
+
 # DevTrail
 
-DevTrail is a private, single-owner workspace for documenting software development and revisiting what you built, learned, and resolved.
+**A private developer journal that connects coding sessions, GitHub commits and lessons learned.**
 
-[**▶ Watch demo**](docs/demo/DevTrail_Walkthrough.mp4) · 1:03 · Walkthrough with sample data
+![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-333333?logo=express&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma&logoColor=white)
 
-- **Overview** summarizes finalized activity, recorded time, and streaks. Its heatmap opens the sessions behind each day's count.
-- **Session Studio** starts a draft from a project and date. Add a title and work summary to finalize it. GitHub evidence and simulated AI proposals are optional.
-- **Development Journey** visualizes work, learning, and challenges in Daily, Weekly, and Project Evolution views, with links to source sessions.
-- **Projects and Knowledge Hub** let you revisit session history, learning notes, and technical challenges. Search and filter the library, then open the original session.
+[**Watch demo**](docs/demo/DevTrail_Walkthrough.mp4) (1:03) · [Engineering decisions](#engineering-decisions) · [Run locally](#local-setup) · [Run tests](#verification)
 
-## Screenshots
+</div>
 
-Screenshots show DevTrail v1.0.0 with synthetic projects and sessions.
+A month after fixing a sync bug, can you remember how you verified the fix? In DevTrail, search for the challenge, open the original session and revisit the notes and commits you saved together.
 
-![Overview showing finalized activity, recorded time, and a year heatmap](docs/screenshots/overview.png)
+| Development Journey · Weekly view | Knowledge Hub · Notes and challenges |
+| :---: | :---: |
+| [![Weekly milestones connected along a project timeline](docs/screenshots/journey.png)](docs/screenshots/journey.png) | [![Searchable notes and challenges with links to the original sessions](docs/screenshots/knowledge-hub.png)](docs/screenshots/knowledge-hub.png) |
 
-[Session Studio](docs/screenshots/session-studio.png) · [Development Journey](docs/screenshots/journey.png) · [Knowledge Hub](docs/screenshots/knowledge-hub.png)
+*The walkthrough and screenshots use sample data.* · [Session Studio](docs/screenshots/session-studio.png) · [Activity overview](docs/screenshots/overview.png)
+
+## How DevTrail works
+
+1. **Record a session.** Choose a project and date, describe what changed and attach relevant GitHub commits. Optional AI suggestions are simulated and require your review.
+2. **Track progress.** Finalize the session to update your activity calendar, recorded time and streaks. Select a day to see the work behind its count.
+3. **Explore the journey.** Switch between daily and weekly views, or open Project Evolution to see how the project developed across stages.
+4. **Find a lesson.** Filter the Knowledge Hub by topic, project or date. Open a note or challenge to return to its source session.
+
+## Engineering decisions
+
+| Decision | Why it matters |
+| --- | --- |
+| Count only finalized sessions | A draft can stay open across several days without inflating activity totals. |
+| Preserve selected GitHub commits with each session | Earlier work stays traceable even if the project later points to another repository. |
+| Group sessions by Istanbul calendar dates | The activity calendar and weekly timeline agree on when a day ends. [Calendar tests](backend/test/journey.test.ts) cover the Sunday-to-Monday boundary. |
+| Keep timeline positions stable as history grows | Adding a session keeps earlier milestones in place. [Layout tests](frontend/src/features/journey/layout.test.ts) check spacing and connections. |
 
 ## Stack and architecture
 
-The frontend uses React, TypeScript, Vite, Tailwind CSS, React Router, Redux Toolkit, and React Flow. The backend is a Node.js and Express REST API with Zod validation and Prisma on PostgreSQL. The SPA and API share a browser origin, and authenticated access uses a PostgreSQL-backed owner session. GitHub requests run server-side. [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Database](docs/DATABASE.md)
+DevTrail serves one owner. The React app and Express API share an origin. The server manages the owner session in PostgreSQL and handles GitHub requests.
+
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, Redux Toolkit, React Flow |
+| Backend | Node.js, Express, Zod |
+| Database | PostgreSQL, Prisma |
+| Testing | Vitest, Supertest, Playwright |
+
+[Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Database](docs/DATABASE.md)
 
 <a name="backend-setup-and-development"></a>
 
