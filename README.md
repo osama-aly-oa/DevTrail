@@ -2,6 +2,8 @@
 
 DevTrail is a private, single-owner workspace for documenting software development and revisiting what you built, learned, and resolved.
 
+[**▶ Watch demo**](docs/demo/DevTrail_Walkthrough.mp4) · 1:03 · Walkthrough with sample data
+
 - **Overview** summarizes finalized activity, recorded time, and streaks. Its heatmap opens the sessions behind each day's count.
 - **Session Studio** starts a draft from a project and date. Add a title and work summary to finalize it. GitHub evidence and simulated AI proposals are optional.
 - **Development Journey** visualizes work, learning, and challenges in Daily, Weekly, and Project Evolution views, with links to source sessions.
