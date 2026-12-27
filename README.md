@@ -16,11 +16,13 @@
 
 A month after fixing a sync bug, can you remember how you verified the fix? In DevTrail, search for the challenge, open the original session and revisit the notes and commits you saved together.
 
-| Development Journey · Weekly view | Knowledge Hub · Notes and challenges |
-| :---: | :---: |
-| [![Weekly milestones connected along a project timeline](docs/screenshots/journey.png)](docs/screenshots/journey.png) | [![Searchable notes and challenges with links to the original sessions](docs/screenshots/knowledge-hub.png)](docs/screenshots/knowledge-hub.png) |
+<a href="docs/screenshots/journey.png"><img src="docs/screenshots/journey.png" width="100%" alt="Development Journey showing weekly milestones along a project timeline"></a>
 
-*The walkthrough and screenshots use sample data.* · [Session Studio](docs/screenshots/session-studio.png) · [Activity overview](docs/screenshots/overview.png)
+| Overview · Activity calendar | Knowledge Hub · Notes and challenges |
+| :---: | :---: |
+| [![Recorded time, streaks and a calendar of finalized sessions](docs/screenshots/overview.png)](docs/screenshots/overview.png) | [![Searchable notes and challenges with links to the original sessions](docs/screenshots/knowledge-hub.png)](docs/screenshots/knowledge-hub.png) |
+
+[View Session Studio](docs/screenshots/session-studio.png) · *The walkthrough and screenshots use sample data.*
 
 ## How DevTrail works
 
