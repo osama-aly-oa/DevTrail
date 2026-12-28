@@ -10,6 +10,8 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
 ![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma&logoColor=white)
 
+[![DevTrail walkthrough showing the project timeline, coding sessions, activity and Knowledge Hub](docs/demo/DevTrail_Preview.gif)](https://cdn.jsdelivr.net/gh/osama-aly-oa/DevTrail@8466c59f3b3cfb03f20f26fb2fa4cdf0280f051b/docs/demo/DevTrail_Walkthrough.mp4)
+
 [**Watch demo**](https://cdn.jsdelivr.net/gh/osama-aly-oa/DevTrail@8466c59f3b3cfb03f20f26fb2fa4cdf0280f051b/docs/demo/DevTrail_Walkthrough.mp4) (1:03) · [Engineering decisions](#engineering-decisions) · [Run locally](#local-setup) · [Run tests](#verification)
 
 </div>
